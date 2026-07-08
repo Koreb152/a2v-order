@@ -1,4 +1,4 @@
-package com.a2v.common.entity;
+package com.a2v.server.entity;
 
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
