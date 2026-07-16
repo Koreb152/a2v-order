@@ -29,16 +29,17 @@
         <lombok.version>1.18.46</lombok.version>
         <mybatis-plus.version>3.5.9</mybatis-plus.version>
         <jjwt.version>0.12.6</jjwt.version>
-        <poi.version>5.3.0</poi.version>
+        <easypoi.version>4.4.0</easypoi.version>
         <knife4j.version>4.5.0</knife4j.version>
+        <springdoc.version>2.7.0</springdoc.version>
     </properties>
 
-    <!-- 阿里云 Maven 镜像（国内网络必备） -->
+    <!-- 使用自定义 ID 绕过 settings.xml 中 mirrorOf=central 的镜像 -->
     <repositories>
         <repository>
-            <id>alimaven</id>
-            <name>Alibaba Cloud Maven Repository</name>
-            <url>https://maven.aliyun.com/repository/public</url>
+            <id>repo1</id>
+            <name>Maven Central</name>
+            <url>https://repo1.maven.org/maven2</url>
             <releases>
                 <enabled>true</enabled>
             </releases>
@@ -50,9 +51,9 @@
 
     <pluginRepositories>
         <pluginRepository>
-            <id>alimaven</id>
-            <name>Alibaba Cloud Maven Repository</name>
-            <url>https://maven.aliyun.com/repository/public</url>
+            <id>repo1-plugins</id>
+            <name>Maven Central</name>
+            <url>https://repo1.maven.org/maven2</url>
             <releases>
                 <enabled>true</enabled>
             </releases>
@@ -77,6 +78,16 @@
                 <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
                 <version>${mybatis-plus.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
 
             <!-- JWT -->
             <dependency>
@@ -97,11 +108,11 @@
                 <scope>runtime</scope>
             </dependency>
 
-            <!-- Apache POI -->
+            <!-- EasyPOI（基于 Apache POI 的注解式 Excel 工具） -->
             <dependency>
-                <groupId>org.apache.poi</groupId>
-                <artifactId>poi-ooxml</artifactId>
-                <version>${poi.version}</version>
+                <groupId>cn.afterturn</groupId>
+                <artifactId>easypoi-spring-boot-starter</artifactId>
+                <version>${easypoi.version}</version>
             </dependency>
 
             <!-- Knife4j (Swagger) -->
@@ -109,6 +120,13 @@
                 <groupId>com.github.xiaoymin</groupId>
                 <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
                 <version>${knife4j.version}</version>
+            </dependency>
+
+            <!-- SpringDoc（强制升级，修复 SB 3.4 ControllerAdviceBean 兼容性） -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -135,6 +153,19 @@
                                 <artifactId>lombok</artifactId>
                             </exclude>
                         </excludes>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
                     </configuration>
                 </plugin>
             </plugins>

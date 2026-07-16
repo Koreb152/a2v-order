@@ -1,8 +1,6 @@
 package com.a2v.server.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
@@ -24,5 +22,6 @@ public class MilestoneConfig {
 
     private String cpaEn;
 
+    @TableField(fill= FieldFill.UPDATE)
     private LocalDateTime updatedAt;
 }

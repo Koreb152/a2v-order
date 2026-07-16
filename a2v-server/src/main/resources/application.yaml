@@ -16,7 +16,7 @@ spring:
   datasource:
     url: jdbc:mysql://localhost:3306/a2v_workspace?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
     username: root
-    password: ${DB_PASSWORD}
+    password: ${DB_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   # JSON 序列化格式
@@ -30,12 +30,14 @@ mybatis-plus:
   type-aliases-package: com.a2v.common.entity
   configuration:
     map-underscore-to-camel-case: true
-    # TODO 部署生产环境时改为 NoLoggingImpl
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # 开发时用 StdOutImpl 可看到 SQL；切换 SLF4J 则 SQL 也走 logback 统一格式
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
 
 # JWT 认证
 jwt:
-  secret: ${JWT_SECRET}
+  # TODO 生产环境下面使用这个，保证安全。在开发环境下面写死一个测试值
+  #  secret: ${JWT_SECRET}
+  secret: a2v-dev-secret-key-2024-at-least-32-chars!!
   expiration-ms: 86400000
 
 # Knife4j / SpringDoc 接口文档
@@ -44,3 +46,8 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
+
+# 日志
+logging:
+  level:
+    com.a2v: debug

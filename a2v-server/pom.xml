@@ -48,6 +48,10 @@
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-jsqlparser</artifactId>
+        </dependency>
 
         <!-- MySQL -->
         <dependency>
@@ -72,10 +76,10 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Apache POI -->
+        <!-- EasyPOI -->
         <dependency>
-            <groupId>org.apache.poi</groupId>
-            <artifactId>poi-ooxml</artifactId>
+            <groupId>cn.afterturn</groupId>
+            <artifactId>easypoi-spring-boot-starter</artifactId>
         </dependency>
 
         <!-- Knife4j (API 文档) -->

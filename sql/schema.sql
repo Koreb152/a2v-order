@@ -17,8 +17,8 @@ CREATE TABLE `user` (
                         `username`    VARCHAR(50)  NOT NULL UNIQUE,
                         `password`    VARCHAR(255) NOT NULL COMMENT 'BCrypt 加密',
                         `real_name`   VARCHAR(50)  NOT NULL COMMENT '真实姓名',
-                        `role`        VARCHAR(20)  NOT NULL DEFAULT 'EDITOR' COMMENT 'EDITOR=编辑 / VIEWER=只读',
-                        `enabled`     TINYINT(1)   NOT NULL DEFAULT 1,
+                        `role`        VARCHAR(20)  NOT NULL DEFAULT 'EDITOR' COMMENT 'ADMIN=管理员 / EDITOR=编辑 / VIEWER=只读',
+                        `enabled`     TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '1=启用 / 0=禁用',
                         `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB COMMENT='用户表';

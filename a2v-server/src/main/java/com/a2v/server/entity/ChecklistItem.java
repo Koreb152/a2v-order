@@ -1,14 +1,15 @@
 package com.a2v.server.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * 跟单明细
+ */
 @Data
 @Accessors(chain = true)
 @TableName("checklist_item")
@@ -26,6 +27,6 @@ public class ChecklistItem {
     private LocalDate actualDate;
 
     private String remark;
-
+    @TableField(fill = FieldFill.UPDATE)
     private LocalDateTime updatedAt;
 }
