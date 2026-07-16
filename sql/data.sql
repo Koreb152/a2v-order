@@ -5,9 +5,30 @@
 USE a2v_workspace;
 
 -- -------------------------------------------
+-- 订单主表（5 条初始化数据）
+-- -------------------------------------------
+DELETE FROM checklist_item;
+DELETE FROM order_info;
+
+INSERT INTO order_info (id, contract, po, category, region, product, qty, factory, rep, order_date, current_milestone, ship_date, container_no, forwarder, remark) VALUES
+('a1000001', 'BB26AC01001', 'A2V-2601', 'PARTY',  'US', '派对用品', 1200, '嘉兴华丽', '小李', '2026-07-07', 7, NULL, NULL, NULL, NULL),
+('a1000002', 'BB26AC01002', 'A2V-2602', 'BAG',    'EU', '纸袋',      800, '义乌卡艺', '小王', '2026-04-20', 5, NULL, NULL, NULL, NULL),
+('a1000003', 'BB26AC01003', 'A2V-2603', 'PARTY',  'US', '派对用品', 1500, '嘉兴华丽', '小李', '2026-03-01', 3, '2026-06-20', 'MSKU7654321', 'Maersk 马士基', NULL),
+('a1000004', 'BB26AC01004', 'A2V-2604', 'CARD',   'EU', '贺卡',      600, '温州纸品', '小陈', '2026-06-01', 4, NULL, NULL, NULL, NULL),
+('a1000005', 'sqsq',       NULL,       'PARTY',  'US', '派对用品',    0, NULL,       NULL,  '2026-07-12', 1, NULL, NULL, NULL, NULL);
+
+-- -------------------------------------------
+-- 跟单明细（每个订单 29 条，从模板批量生成）
+-- -------------------------------------------
+INSERT INTO checklist_item (order_id, item_no, status, actual_date, remark)
+SELECT o.id, t.item_no, 'NOT_STARTED', NULL, NULL
+FROM order_info o
+CROSS JOIN checklist_template t;
+
+-- -------------------------------------------
 -- 清单模板（29 项静态数据）
 -- -------------------------------------------
-INSERT INTO checklist_template (item_no, stage, stage_order, stage_color, milestone, cpa_en, owner, offset_days, key_milestone, us_only, redline) VALUES
+REPLACE INTO checklist_template (item_no, stage, stage_order, stage_color, milestone, cpa_en, owner, offset_days, key_milestone, us_only, redline) VALUES
 (1,  '报价与中标', 1, '#5B9BD5', '整理翻译 Quote Sheet/Spec，厘清需求', NULL, '外销', NULL, NULL, 0, NULL),
 (2,  '报价与中标', 1, '#5B9BD5', '工厂报价审核（价格 / 覆盖 / 利润过 Gigi）', NULL, '外销/采购/Gigi', NULL, NULL, 0, NULL),
 (3,  '报价与中标', 1, '#5B9BD5', '报价发客人并跟进（会议样如需已安排）', NULL, '外销', NULL, NULL, 0, NULL),
