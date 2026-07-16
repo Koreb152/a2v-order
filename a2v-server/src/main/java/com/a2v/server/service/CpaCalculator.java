@@ -21,6 +21,31 @@ public class CpaCalculator {
     private MilestoneService milestoneConfigService;
 
     /**
+     * 获取当前里程碑名称
+     */
+    public String calcCurrentMilestoneName(int cm) {
+        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
+        return configs.stream()
+            .filter(c -> c.getIdx() == cm)
+            .findFirst()
+            .map(MilestoneConfig::getName)
+            .orElse("未开始");
+    }
+
+    /**
+     * 根据里程碑名称反查索引
+     */
+    public Integer getMilestoneIndexByName(String name) {
+        if (name == null || name.isBlank()) return null;
+        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
+        return configs.stream()
+            .filter(c -> name.equals(c.getName()))
+            .findFirst()
+            .map(MilestoneConfig::getIdx)
+            .orElse(null);
+    }
+
+    /**
      * 计算下一节点名称（cm < 8 时取 configs[cm+1]）
      */
     public String calcNextMilestone(int cm) {

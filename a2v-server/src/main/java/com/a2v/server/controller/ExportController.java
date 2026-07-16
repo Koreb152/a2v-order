@@ -12,6 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 @Slf4j
 @RestController
@@ -32,9 +34,11 @@ public class ExportController {
     @GetMapping("/excel")
     @Operation(summary = "导出全部订单台账")
     public void exportExcel(HttpServletResponse response) throws Exception {
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        String filename = "A2V生产进度_" + today + ".xlsx";
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
-                "attachment;filename=" + URLEncoder.encode("订单台账.xlsx", StandardCharsets.UTF_8));
+                "attachment;filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
         log.info("导出全部订单台账");
         exportService.exportOrders(response.getOutputStream());
     }
@@ -46,9 +50,11 @@ public class ExportController {
     @GetMapping("/order/{orderId}")
     @Operation(summary = "导出单个订单跟单明细")
     public void exportOrderDetail(@PathVariable String orderId, HttpServletResponse response) throws Exception {
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+        String filename = "A2V跟单明细_" + today + ".xlsx";
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
-                "attachment;filename=" + URLEncoder.encode("跟单明细.xlsx", StandardCharsets.UTF_8));
+                "attachment;filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));
         log.info("导出订单明细: orderId={}", orderId);
         exportService.exportOrderDetail(response.getOutputStream(), orderId);
     }

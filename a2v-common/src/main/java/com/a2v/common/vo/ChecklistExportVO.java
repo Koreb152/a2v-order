@@ -6,7 +6,7 @@ import lombok.Data;
 import java.time.LocalDate;
 
 /**
- * 跟单明细导出 VO
+ * 跟单明细导出 VO，列与原始 Excel 模板一致
  */
 @Data
 public class ChecklistExportVO {
@@ -20,16 +20,16 @@ public class ChecklistExportVO {
     @Excel(name = "里程碑/事项", width = 25)
     private String milestone;
 
+    @Excel(name = "CPA官方节点", width = 16)
+    private String cpaEn;
+
     @Excel(name = "责任人", width = 10)
     private String owner;
-
-    @Excel(name = "偏移天数", width = 8)
-    private Integer offsetDays;
 
     @Excel(name = "计划日期", width = 14, format = "yyyy-MM-dd")
     private LocalDate planDate;
 
-    @Excel(name = "实际日期", width = 14, format = "yyyy-MM-dd")
+    @Excel(name = "实际完成", width = 14, format = "yyyy-MM-dd")
     private LocalDate actualDate;
 
     @Excel(name = "状态", width = 14)
@@ -37,7 +37,4 @@ public class ChecklistExportVO {
 
     @Excel(name = "备注", width = 20)
     private String remark;
-
-    @Excel(name = "红线说明", width = 20)
-    private String redline;
 }

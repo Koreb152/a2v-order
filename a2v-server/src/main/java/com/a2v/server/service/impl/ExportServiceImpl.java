@@ -9,12 +9,18 @@ import com.a2v.common.vo.ChecklistExportVO;
 import com.a2v.common.vo.ChecklistItemVO;
 import com.a2v.common.vo.OrderExcelVo;
 import com.a2v.server.entity.OrderInfo;
+import com.a2v.server.excel.A2VExportStyler;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.CpaCalculator;
 import com.a2v.server.service.ExportService;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFFont;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -43,37 +50,50 @@ public class ExportServiceImpl implements ExportService {
     }
 
     /**
-     * 导出全部订单台账
+     * 导出全部订单台账（含完整 CPA 派生字段）
      */
     @Override
     public void exportOrders(OutputStream os) throws IOException {
-        // 获取orderInfo
         List<OrderInfo> orderInfos = orderInfoMapper.selectList(null);
 
         List<OrderExcelVo> list = new ArrayList<>();
         int idx = 1;
-        // 自定义序号与状态，转为VO
         for (OrderInfo order : orderInfos) {
             OrderExcelVo vo = new OrderExcelVo();
+            // 基础字段
             vo.setIndex(idx++);
             vo.setContract(order.getContract());
             vo.setPo(order.getPo());
             vo.setCategory(order.getCategory());
             vo.setRegion(order.getRegion());
-            vo.setProduct(order.getProduct());
-            vo.setQty(order.getQty());
             vo.setFactory(order.getFactory());
             vo.setRep(order.getRep());
+            vo.setQty(order.getQty());
             vo.setOrderDate(order.getOrderDate());
             vo.setShipDate(order.getShipDate());
-            vo.setCurrentMilestone(order.getCurrentMilestone());
-            vo.setStatus(determineStatus(order)); //状态
+            vo.setContainerNo(order.getContainerNo());
+            vo.setForwarder(order.getForwarder());
+            vo.setRemark(order.getRemark());
+
+            // CPA 派生字段
+            int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
+            vo.setCurrentMilestoneName(cpaCalculator.calcCurrentMilestoneName(cm));
+            vo.setProgress(cpaCalculator.calcProgress(cm));
+            vo.setNextMilestone(cpaCalculator.calcNextMilestone(cm));
+            LocalDate nextDate = cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm);
+            vo.setNextPlanDate(nextDate);
+            long days = nextDate != null ? cpaCalculator.calcDaysRemaining(nextDate) : 0;
+            vo.setDaysRemaining(days);
+            vo.setStatus(cpaCalculator.calcStatus(cm, days));
+            vo.setPlanShipDate(cpaCalculator.calcPlanShipDate(order.getOrderDate()));
+
             list.add(vo);
         }
 
-        // 导出Excel
-        ExportParams params = new ExportParams("订单台账", "台账", ExcelType.XSSF);
+        ExportParams params = new ExportParams("生产进度台账", "台账", ExcelType.XSSF);
+        params.setStyle(A2VExportStyler.class);
         Workbook workbook = ExcelExportUtil.exportExcel(params, OrderExcelVo.class, list);
+        beautify(workbook);
         try {
             workbook.write(os);
         } finally {
@@ -82,43 +102,60 @@ public class ExportServiceImpl implements ExportService {
     }
 
     /**
-     * 导出单个订单的跟单明细（合并模板字段）
+     * 导出单个订单的跟单明细（二段式：信息卡片 + 明细表格）
      */
     @Override
     public void exportOrderDetail(OutputStream os, String orderId) throws IOException {
-        // 获取订单详情
         OrderInfo order = orderInfoMapper.selectById(orderId);
         if (order == null) {
             log.warn("导出明细失败, 订单不存在: id={}", orderId);
             return;
         }
 
-        // 获取当前订单的跟单明细
         List<ChecklistItemVO> items = checklistItemService.getItemsWithTemplate(orderId);
 
-        // 转为VO
+        // 构建明细导出数据
         List<ChecklistExportVO> list = new ArrayList<>();
         for (ChecklistItemVO item : items) {
             ChecklistExportVO vo = new ChecklistExportVO();
             vo.setItemNo(item.getItemNo());
             vo.setStage(item.getStage());
             vo.setMilestone(item.getMilestone());
+            vo.setCpaEn(item.getCpaEn());
             vo.setOwner(item.getOwner());
-            vo.setOffsetDays(item.getOffsetDays());
-            // planDate = orderDate + offsetDays（CPA 实时计算）
             if (order.getOrderDate() != null && item.getOffsetDays() != null) {
                 vo.setPlanDate(order.getOrderDate().plusDays(item.getOffsetDays()));
             }
             vo.setActualDate(item.getActualDate());
             vo.setStatus(item.getStatus());
             vo.setRemark(item.getRemark());
-            vo.setRedline(item.getRedline());
             list.add(vo);
         }
 
-        String sheetName = order.getContract() + "-明细";
-        ExportParams params = new ExportParams(sheetName, "明细", ExcelType.XSSF);
-        Workbook workbook = ExcelExportUtil.exportExcel(params, ChecklistExportVO.class, list);
+        // 用 EasyPOI 生成包含样式的工作簿
+        ExportParams params = new ExportParams("", "明细", ExcelType.XSSF);
+        params.setStyle(A2VExportStyler.class);
+        XSSFWorkbook workbook = (XSSFWorkbook) ExcelExportUtil.exportExcel(params, ChecklistExportVO.class, list);
+        Sheet sheet = workbook.getSheetAt(0);
+
+        // 将 EasyPOI 生成的表格整体下移，为顶部信息卡片腾出空间
+        // 卡片占 7 行：标题 + 空行 + 4 行信息 + 空行
+        int cardHeight = 7;
+        int lastRow = sheet.getLastRowNum();
+        if (lastRow >= 0) {
+            sheet.shiftRows(0, lastRow, cardHeight);
+        }
+
+        // 在顶部写入信息卡片
+        A2VExportStyler styler = new A2VExportStyler(workbook);
+        writeCardSection(sheet, workbook, styler, order);
+
+        // 列宽
+        int[] widths = {1500, 3000, 7000, 4500, 3000, 4000, 4000, 4000, 5500};
+        for (int i = 0; i < widths.length; i++) {
+            sheet.setColumnWidth(i, widths[i]);
+        }
+
         try {
             workbook.write(os);
         } finally {
@@ -127,7 +164,109 @@ public class ExportServiceImpl implements ExportService {
     }
 
     /**
-     * 从 Excel 导入订单台账
+     * 在 sheet 顶部写入订单信息卡片区域（行 0~5，第 6 行为空行）
+     */
+    private void writeCardSection(Sheet sheet, XSSFWorkbook workbook, A2VExportStyler styler,
+                                  OrderInfo order) {
+        CellStyle titleStyle = styler.getTitleStyle((short) 0);
+        CellStyle labelStyle = createLabelStyle(workbook);
+        CellStyle valueStyle = createValueStyle(workbook);
+
+        // 行 0：大标题（合并 A-I）
+        Row titleRow = sheet.createRow(0);
+        titleRow.setHeightInPoints(54);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("A2V 订单跟单进度表");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 8));
+
+        // 行 1：空行（已通过跳过 rowIdx=1 实现，createRow 会覆盖 shiftRows 后的残留行）
+
+        // CPA 派生字段
+        int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
+        String milestoneName = cpaCalculator.calcCurrentMilestoneName(cm);
+        LocalDate planShipDate = cpaCalculator.calcPlanShipDate(order.getOrderDate());
+        LocalDate nextDate = cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm);
+        long daysRemaining = nextDate != null ? cpaCalculator.calcDaysRemaining(nextDate) : 0;
+        String status = cpaCalculator.calcStatus(cm, daysRemaining);
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+        // 行 2~5：卡片信息（每行 4 组标签-值对，占 8 列，第 9 列留空）
+        String[][] cardRows = {
+            {"合同号", nvl(order.getContract()), "PO", nvl(order.getPo()),
+                "品类", nvl(order.getCategory()), "出口地区", nvl(order.getRegion())},
+            {"工厂", nvl(order.getFactory()), "业务员", nvl(order.getRep()),
+                "数量", order.getQty() != null ? String.valueOf(order.getQty()) : "",
+                "下单日", order.getOrderDate() != null ? order.getOrderDate().format(dtf) : ""},
+            {"客户PM", nvl(order.getPm()), "计划出货", planShipDate != null ? planShipDate.format(dtf) : "",
+                "货代", nvl(order.getForwarder()), "船期", order.getShipDate() != null ? order.getShipDate().format(dtf) : ""},
+            {"柜号", nvl(order.getContainerNo()), "当前进展", milestoneName,
+                "整体状态", status, "", ""}
+        };
+
+        for (int r = 0; r < cardRows.length; r++) {
+            Row row = sheet.createRow(2 + r);
+            row.setHeightInPoints(30);
+            String[] rowData = cardRows[r];
+            for (int i = 0; i < rowData.length; i += 2) {
+                int col = i / 2 * 2;
+                Cell labelCell = row.createCell(col);
+                labelCell.setCellValue(rowData[i]);
+                labelCell.setCellStyle(labelStyle);
+                Cell valueCell = row.createCell(col + 1);
+                valueCell.setCellValue(rowData[i + 1]);
+                valueCell.setCellStyle(valueStyle);
+            }
+        }
+    }
+
+    private static String nvl(String s) {
+        return s != null ? s : "";
+    }
+
+    /**
+     * 卡片标签样式：微软雅黑 11pt 加粗，浅灰底，右对齐
+     */
+    private CellStyle createLabelStyle(XSSFWorkbook workbook) {
+        XSSFCellStyle style = workbook.createCellStyle();
+        style.setFillForegroundColor(new XSSFColor(new byte[]{(byte) 0xE8, (byte) 0xEC, (byte) 0xF1}, null));
+        style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        style.setAlignment(HorizontalAlignment.RIGHT);
+        style.setVerticalAlignment(VerticalAlignment.CENTER);
+        style.setBorderTop(BorderStyle.THIN);
+        style.setBorderBottom(BorderStyle.THIN);
+        style.setBorderLeft(BorderStyle.THIN);
+        style.setBorderRight(BorderStyle.THIN);
+        XSSFFont font = workbook.createFont();
+        font.setFontName("微软雅黑");
+        font.setBold(true);
+        font.setFontHeightInPoints((short) 11);
+        font.setColor(new XSSFColor(new byte[]{0x33, 0x33, 0x33}, null));
+        style.setFont(font);
+        return style;
+    }
+
+    /**
+     * 卡片值样式：微软雅黑 11pt，白底，左对齐
+     */
+    private CellStyle createValueStyle(XSSFWorkbook workbook) {
+        XSSFCellStyle style = workbook.createCellStyle();
+        style.setAlignment(HorizontalAlignment.LEFT);
+        style.setVerticalAlignment(VerticalAlignment.CENTER);
+        style.setBorderTop(BorderStyle.THIN);
+        style.setBorderBottom(BorderStyle.THIN);
+        style.setBorderLeft(BorderStyle.THIN);
+        style.setBorderRight(BorderStyle.THIN);
+        XSSFFont font = workbook.createFont();
+        font.setFontName("微软雅黑");
+        font.setFontHeightInPoints((short) 11);
+        font.setColor(new XSSFColor(new byte[]{0x33, 0x33, 0x33}, null));
+        style.setFont(font);
+        return style;
+    }
+
+    /**
+     * 从 Excel 导入订单台账（兼容原始列名格式）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -140,10 +279,18 @@ public class ExportServiceImpl implements ExportService {
         List<OrderExcelVo> list = ExcelImportUtil.importExcel(inputStream, OrderExcelVo.class, params);
         log.info("Excel 解析完成: {} 条", list.size());
 
+        // debug: 打印前 2 条
+        for (int i = 0; i < Math.min(list.size(), 2); i++) {
+            OrderExcelVo v = list.get(i);
+            log.info("导入行{}: contract={}, po={}, category={}, region={}, orderDate={}, milestoneName={}",
+                i, v.getContract(), v.getPo(), v.getCategory(), v.getRegion(), v.getOrderDate(),
+                v.getCurrentMilestoneName());
+        }
+
         int count = 0;
         for (OrderExcelVo vo : list) {
             if (vo.getContract() == null || vo.getContract().isBlank()) {
-                continue; // 跳过空行
+                continue;
             }
             OrderInfo order = new OrderInfo();
             order.setId(UUID.randomUUID().toString().replace("-", "").substring(0, 8));
@@ -151,16 +298,20 @@ public class ExportServiceImpl implements ExportService {
             order.setPo(vo.getPo());
             order.setCategory(vo.getCategory());
             order.setRegion(vo.getRegion());
-            order.setProduct(vo.getProduct());
             order.setQty(vo.getQty());
             order.setFactory(vo.getFactory());
             order.setRep(vo.getRep());
             order.setOrderDate(vo.getOrderDate());
-            order.setShipDate(vo.getShipDate());
-            order.setCurrentMilestone(vo.getCurrentMilestone() != null ? vo.getCurrentMilestone() : 0);
+            order.setShipDate(vo.getShipDate() != null ? vo.getShipDate() : vo.getPlanShipDate());
+            order.setContainerNo(vo.getContainerNo());
+            order.setForwarder(vo.getForwarder());
+            order.setRemark(vo.getRemark());
+
+            // 里程映射：优先用当前进展名反查，否则默认 0
+            Integer cmIdx = cpaCalculator.getMilestoneIndexByName(vo.getCurrentMilestoneName());
+            order.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
 
             orderInfoMapper.insert(order);
-            // 自动生成 29 条跟单明细
             checklistItemService.batchCreateItems(order.getId());
             count++;
         }
@@ -170,17 +321,54 @@ public class ExportServiceImpl implements ExportService {
     }
 
     /**
-     * 判定订单状态（BR-2）
+     * 导出后美化：设置行高 + 数据区奇偶行交替色
      */
-    private String determineStatus(OrderInfo order) {
-        // 取 cm 状态
-        int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-        // 计算距下一节点天数
-        long days = 0;
-        LocalDate nextPlanDate = cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm);
-        if (nextPlanDate != null) {
-            days = cpaCalculator.calcDaysRemaining(nextPlanDate);
+    private void beautify(Workbook workbook) {
+        Sheet sheet = workbook.getSheetAt(0);
+        int lastRow = sheet.getLastRowNum();
+
+        // 标题行高度
+        if (lastRow >= 0) {
+            Row titleRow = sheet.getRow(0);
+            if (titleRow != null) {
+                titleRow.setHeightInPoints(63);
+            }
         }
-        return cpaCalculator.calcStatus(cm, days);
+        // 表头行高度
+        if (lastRow >= 1) {
+            Row headerRow = sheet.getRow(1);
+            if (headerRow != null) {
+                headerRow.setHeightInPoints(42);
+            }
+        }
+
+        // 列宽微调：每列在当前基础上加 4 个单位
+        for (int c = 0; c < 30; c++) {
+            int cur = sheet.getColumnWidth(c);
+            sheet.setColumnWidth(c, cur + 4 * 256);
+        }
+
+        // 数据行：奇偶交替背景色
+        byte[] alt = {(byte) 0xF2, (byte) 0xF5, (byte) 0xF9};
+        for (int i = 2; i <= lastRow; i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) {
+                continue;
+            }
+            row.setHeightInPoints(36);
+            if (i % 2 == 0) {
+                for (int c = 0; c < row.getLastCellNum(); c++) {
+                    Cell cell = row.getCell(c);
+                    if (cell == null) {
+                        continue;
+                    }
+                    XSSFCellStyle even = (XSSFCellStyle) workbook.createCellStyle();
+                    even.cloneStyleFrom(cell.getCellStyle());
+                    even.setFillForegroundColor(new XSSFColor(alt, null));
+                    even.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+                    cell.setCellStyle(even);
+                }
+            }
+        }
     }
 }
