@@ -7,7 +7,6 @@ import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.exception.BusinessException;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
-import com.a2v.server.service.CpaCalculator;
 import com.a2v.server.service.OrderInfoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -33,7 +32,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     private ChecklistItemService checklistItemService;
 
     @Autowired
-    private CpaCalculator cpaCalculator;
+    private CpaCalculatorImpl cpaCalculatorImpl;
 
     /**
      * 新建订单：写入 order_info → 自动生成 29 条跟单明细（status=NOT_STARTED）
@@ -289,14 +288,14 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         BeanUtils.copyProperties(order, vo);
 
         int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-        vo.setNextMilestone(cpaCalculator.calcNextMilestone(cm));
-        vo.setNextPlanDate(cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm));
+        vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm));
+        vo.setNextPlanDate(cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm));
         vo.setDaysRemaining(vo.getNextPlanDate() != null
-            ? cpaCalculator.calcDaysRemaining(vo.getNextPlanDate()) : 0);
-        vo.setStatus(cpaCalculator.calcStatus(cm,
+            ? cpaCalculatorImpl.calcDaysRemaining(vo.getNextPlanDate()) : 0);
+        vo.setStatus(cpaCalculatorImpl.calcStatus(cm,
             vo.getDaysRemaining() != null ? vo.getDaysRemaining() : 0));
-        vo.setProgress(cpaCalculator.calcProgress(cm));
-        vo.setPlanShipDate(cpaCalculator.calcPlanShipDate(order.getOrderDate()));
+        vo.setProgress(cpaCalculatorImpl.calcProgress(cm));
+        vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate()));
         return vo;
     }
 }

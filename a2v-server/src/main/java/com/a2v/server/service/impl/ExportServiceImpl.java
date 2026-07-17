@@ -12,7 +12,6 @@ import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.excel.A2VExportStyler;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
-import com.a2v.server.service.CpaCalculator;
 import com.a2v.server.service.ExportService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -39,14 +38,14 @@ public class ExportServiceImpl implements ExportService {
 
     private final OrderInfoMapper orderInfoMapper;
     private final ChecklistItemService checklistItemService;
-    private final CpaCalculator cpaCalculator;
+    private final CpaCalculatorImpl cpaCalculatorImpl;
 
     public ExportServiceImpl(OrderInfoMapper orderInfoMapper,
                              ChecklistItemService checklistItemService,
-                             CpaCalculator cpaCalculator) {
+                             CpaCalculatorImpl cpaCalculatorImpl) {
         this.orderInfoMapper = orderInfoMapper;
         this.checklistItemService = checklistItemService;
-        this.cpaCalculator = cpaCalculator;
+        this.cpaCalculatorImpl = cpaCalculatorImpl;
     }
 
     /**
@@ -77,15 +76,15 @@ public class ExportServiceImpl implements ExportService {
 
             // CPA 派生字段
             int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-            vo.setCurrentMilestoneName(cpaCalculator.calcCurrentMilestoneName(cm));
-            vo.setProgress(cpaCalculator.calcProgress(cm));
-            vo.setNextMilestone(cpaCalculator.calcNextMilestone(cm));
-            LocalDate nextDate = cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm);
+            vo.setCurrentMilestoneName(cpaCalculatorImpl.calcCurrentMilestoneName(cm));
+            vo.setProgress(cpaCalculatorImpl.calcProgress(cm));
+            vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm));
+            LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm);
             vo.setNextPlanDate(nextDate);
-            long days = nextDate != null ? cpaCalculator.calcDaysRemaining(nextDate) : 0;
+            long days = nextDate != null ? cpaCalculatorImpl.calcDaysRemaining(nextDate) : 0;
             vo.setDaysRemaining(days);
-            vo.setStatus(cpaCalculator.calcStatus(cm, days));
-            vo.setPlanShipDate(cpaCalculator.calcPlanShipDate(order.getOrderDate()));
+            vo.setStatus(cpaCalculatorImpl.calcStatus(cm, days));
+            vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate()));
 
             list.add(vo);
         }
@@ -184,11 +183,11 @@ public class ExportServiceImpl implements ExportService {
 
         // CPA 派生字段
         int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-        String milestoneName = cpaCalculator.calcCurrentMilestoneName(cm);
-        LocalDate planShipDate = cpaCalculator.calcPlanShipDate(order.getOrderDate());
-        LocalDate nextDate = cpaCalculator.calcNextPlanDate(order.getOrderDate(), cm);
-        long daysRemaining = nextDate != null ? cpaCalculator.calcDaysRemaining(nextDate) : 0;
-        String status = cpaCalculator.calcStatus(cm, daysRemaining);
+        String milestoneName = cpaCalculatorImpl.calcCurrentMilestoneName(cm);
+        LocalDate planShipDate = cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate());
+        LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm);
+        long daysRemaining = nextDate != null ? cpaCalculatorImpl.calcDaysRemaining(nextDate) : 0;
+        String status = cpaCalculatorImpl.calcStatus(cm, daysRemaining);
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
         // 行 2~5：卡片信息（每行 4 组标签-值对，占 8 列，第 9 列留空）
@@ -308,7 +307,7 @@ public class ExportServiceImpl implements ExportService {
             order.setRemark(vo.getRemark());
 
             // 里程映射：优先用当前进展名反查，否则默认 0
-            Integer cmIdx = cpaCalculator.getMilestoneIndexByName(vo.getCurrentMilestoneName());
+            Integer cmIdx = cpaCalculatorImpl.getMilestoneIndexByName(vo.getCurrentMilestoneName());
             order.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
 
             orderInfoMapper.insert(order);

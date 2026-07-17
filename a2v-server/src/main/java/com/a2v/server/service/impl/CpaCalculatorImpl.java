@@ -1,6 +1,8 @@
-package com.a2v.server.service;
+package com.a2v.server.service.impl;
 
 import com.a2v.server.entity.MilestoneConfig;
+import com.a2v.server.service.CpaCalculatorService;
+import com.a2v.server.service.MilestoneService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +17,7 @@ import java.util.List;
  * 所有方法均为纯计算，不修改数据库。
  */
 @Component
-public class CpaCalculator {
+public class CpaCalculatorImpl implements CpaCalculatorService {
 
     @Autowired
     private MilestoneService milestoneConfigService;
@@ -23,6 +25,7 @@ public class CpaCalculator {
     /**
      * 获取当前里程碑名称
      */
+    @Override
     public String calcCurrentMilestoneName(int cm) {
         List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
         return configs.stream()
@@ -35,8 +38,11 @@ public class CpaCalculator {
     /**
      * 根据里程碑名称反查索引
      */
+    @Override
     public Integer getMilestoneIndexByName(String name) {
-        if (name == null || name.isBlank()) return null;
+        if (name == null || name.isBlank()) {
+            return null;
+        }
         List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
         return configs.stream()
             .filter(c -> name.equals(c.getName()))
@@ -48,6 +54,7 @@ public class CpaCalculator {
     /**
      * 计算下一节点名称（cm < 8 时取 configs[cm+1]）
      */
+    @Override
     public String calcNextMilestone(int cm) {
         if (cm >= 8) {
             return "已完成";
@@ -63,6 +70,7 @@ public class CpaCalculator {
     /**
      * 计算下一节点计划日期 = orderDate + offset(cm+1)
      */
+    @Override
     public LocalDate calcNextPlanDate(LocalDate orderDate, int cm) {
         if (cm >= 8) {
             return null;
@@ -82,6 +90,7 @@ public class CpaCalculator {
     /**
      * 计算距今天数 = nextPlanDate - today
      */
+    @Override
     public long calcDaysRemaining(LocalDate nextPlanDate) {
         if (nextPlanDate == null) {
             return 0;
@@ -94,6 +103,7 @@ public class CpaCalculator {
      * cm >= 8 → COMPLETED | cm == 0 → NOT_STARTED | days < 0 → DELAYED |
      * 0 ≤ days ≤ 7 → URGENT | days > 7 → RUNNING
      */
+    @Override
     public String calcStatus(int cm, long daysRemaining) {
         if (cm >= 8) {
             return "COMPLETED";
@@ -113,6 +123,7 @@ public class CpaCalculator {
     /**
      * 计算完成进度 = cm / 8
      */
+    @Override
     public BigDecimal calcProgress(int cm) {
         return BigDecimal.valueOf(cm)
             .divide(BigDecimal.valueOf(8), 3, RoundingMode.HALF_UP);
@@ -121,6 +132,7 @@ public class CpaCalculator {
     /**
      * 计算计划出货日 = orderDate + offset(idx=8)
      */
+    @Override
     public LocalDate calcPlanShipDate(LocalDate orderDate) {
         if (orderDate == null) {
             return null;
