@@ -1,0 +1,21 @@
+:root {
+  --color-running: #14B8A6;
+  --color-urgent: #F59E0B;
+  --color-delayed: #EF4444;
+  --color-completed: #64748B;
+  --color-notstarted: #9CA3AF;
+  --s1: #5B9BD5;
+  --s2: #7B8FC4;
+  --s3: #9B7EBD;
+  --s4: #57A98A;
+  --s5: #C99A57;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', sans-serif;
+  background: #F0F2F5;
+  color: #333;
+  -webkit-font-smoothing: antialiased;
+}
