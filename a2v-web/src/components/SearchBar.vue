@@ -33,15 +33,24 @@
     </el-select>
     <el-button @click="reset">重置</el-button>
     <el-button type="primary" @click="$emit('export')" style="margin-left: auto;">📥 导出 Excel</el-button>
+    <el-button v-if="canImport" @click="triggerImport">📤 导入 Excel</el-button>
+    <input ref="fileInput" type="file" accept=".xlsx,.xls" style="display:none" @change="handleFile" />
   </div>
 </template>
 
 <script setup>
-import { reactive, watch } from 'vue'
+import { reactive, ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { CATEGORIES, REGIONS } from '@/utils/constants'
+import { useAuthStore } from '@/store/auth'
+import { importExcel } from '@/api/export'
 
 const props = defineProps({ filters: { type: Object, default: () => ({}) } })
-const emit = defineEmits(['search', 'export'])
+const emit = defineEmits(['search', 'export', 'imported'])
+
+const authStore = useAuthStore()
+const canImport = computed(() => authStore.userInfo && ['ADMIN', 'EDITOR'].includes(authStore.userInfo.role))
+const fileInput = ref(null)
 
 const local = reactive({ ...props.filters })
 
@@ -63,6 +72,21 @@ function reset() {
   local.rep = ''
   local.sortBy = ''
   emitSearch()
+}
+
+function triggerImport() {
+  fileInput.value.value = ''
+  fileInput.value.click()
+}
+
+async function handleFile(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  try {
+    const msg = await importExcel(file)
+    ElMessage.success(msg)
+    emit('imported')
+  } catch {}
 }
 </script>
 

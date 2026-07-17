@@ -1,7 +1,7 @@
 <template>
   <div class="dashboard">
     <StatCards :stats="ordersStore.stats" />
-    <SearchBar :filters="ordersStore.filters" @search="handleSearch" @export="handleExport" />
+    <SearchBar :filters="ordersStore.filters" @search="handleSearch" @export="handleExport" @imported="ordersStore.fetchList()" />
     <OrderTable
       :list="ordersStore.list"
       :loading="ordersStore.loading"
