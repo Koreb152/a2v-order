@@ -22,6 +22,7 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 }
 
 const authStore = useAuthStore()
-authStore.initFromStorage()
 
-app.mount('#app')
+authStore.initFromStorage().finally(() => {
+  app.mount('#app')
+})

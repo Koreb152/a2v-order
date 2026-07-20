@@ -9,7 +9,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
 
-  function initFromStorage() {
+  async function initFromStorage() {
     const saved = localStorage.getItem('token')
     const info = localStorage.getItem('userInfo')
     if (saved) {
@@ -17,6 +17,16 @@ export const useAuthStore = defineStore('auth', () => {
     }
     if (info) {
       try { userInfo.value = JSON.parse(info) } catch {}
+    }
+    if (token.value) {
+      try {
+        await fetchUserInfo()
+      } catch {
+        token.value = null
+        userInfo.value = null
+        localStorage.removeItem('token')
+        localStorage.removeItem('userInfo')
+      }
     }
   }
 
