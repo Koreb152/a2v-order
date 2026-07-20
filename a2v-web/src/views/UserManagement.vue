@@ -135,7 +135,7 @@ async function handleSave() {
   if (!valid) return
   saving.value = true
   try {
-    const payload = { ...form }
+    const payload = { ...form, enabled: form.enabled ? 1 : 0 }
     if (editId.value && !payload.password) delete payload.password
     if (editId.value) {
       await store.updateUser(editId.value, payload)
