@@ -9,7 +9,6 @@ import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.OrderInfoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -20,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -176,12 +176,13 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
     /**
      * 分页查询台账列表：关键词模糊搜索 + 多条件精确筛选 + 排序
-     * 每行记录附带 CPA 派生字段及状态统计
+     * 每行记录附带 CPA 派生字段及状态统计。
+     * 由于 status 和 urgency 排序依赖 CPA 派生字段，Java 层后处理。
      */
     @Override
     public OrderPageVO pageOrder(int page, int pageSize, String status, String keyword,
                                  String category, String region, String rep, String sortBy) {
-        log.info("分页查询订单: page={}, size={}, keyword={}, status={}", page, pageSize, keyword, status);
+        log.info("分页查询订单: page={}, size={}, keyword={}, status={}, sortBy={}", page, pageSize, keyword, status, sortBy);
         LambdaQueryWrapper<OrderInfo> wrapper = new LambdaQueryWrapper<>();
 
         // 关键词模糊搜索
@@ -193,7 +194,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
                 .or().like(OrderInfo::getRep, keyword)
                 .or().like(OrderInfo::getProduct, keyword));
         }
-        // 精确筛选
+        // 精确筛选（DB 层）
         if (StringUtils.hasText(category)) {
             wrapper.eq(OrderInfo::getCategory, category);
         }
@@ -203,80 +204,85 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         if (StringUtils.hasText(rep)) {
             wrapper.eq(OrderInfo::getRep, rep);
         }
-        // 排序
-        if (StringUtils.hasText(sortBy)) {
-            switch (sortBy) {
-                case "shipDate":
-                    wrapper.orderByDesc(OrderInfo::getShipDate);
+
+        // status 中 COMPLETED/NOT_STARTED 可下推到 DB
+        boolean needJavaFilter = false;
+        if (StringUtils.hasText(status)) {
+            switch (status) {
+                case "COMPLETED":
+                    wrapper.eq(OrderInfo::getCurrentMilestone, 8);
                     break;
-                case "qty":
-                    wrapper.orderByDesc(OrderInfo::getQty);
-                    break;
-                case "updatedAt":
-                    wrapper.orderByDesc(OrderInfo::getUpdatedAt);
+                case "NOT_STARTED":
+                    wrapper.eq(OrderInfo::getCurrentMilestone, 0);
                     break;
                 default:
-                    wrapper.orderByDesc(OrderInfo::getUpdatedAt);
+                    needJavaFilter = true;
+                    break;
+            }
+        }
+
+        // DB 默认排序
+        boolean needJavaSort = false;
+        if (StringUtils.hasText(sortBy)) {
+            switch (sortBy) {
+                case "orderDateDesc": wrapper.orderByDesc(OrderInfo::getOrderDate); break;
+                case "orderDateAsc":  wrapper.orderByAsc(OrderInfo::getOrderDate); break;
+                case "shipDate": case "shipDateDesc": wrapper.orderByDesc(OrderInfo::getShipDate); break;
+                case "contractAsc":  wrapper.orderByAsc(OrderInfo::getContract); break;
+                case "contractDesc": wrapper.orderByDesc(OrderInfo::getContract); break;
+                case "urgency": needJavaSort = true; wrapper.orderByDesc(OrderInfo::getUpdatedAt); break;
+                default: wrapper.orderByDesc(OrderInfo::getUpdatedAt); break;
             }
         } else {
             wrapper.orderByDesc(OrderInfo::getUpdatedAt);
         }
 
-        Page<OrderInfo> pageObj = new Page<>(page, pageSize);
-        Page<OrderInfo> result = orderInfoMapper.selectPage(pageObj, wrapper);
+        // 查询全部匹配记录（不分页）
+        List<OrderInfo> allOrders = orderInfoMapper.selectList(wrapper);
 
-        Map<String, Long> statsMap = new HashMap<>();
-        statsMap.put("total", 0L);
-        statsMap.put("running", 0L);
-        statsMap.put("urgent", 0L);
-        statsMap.put("delayed", 0L);
-        statsMap.put("completed", 0L);
-        statsMap.put("notStarted", 0L);
-
-        List<OrderListVO> voList = new ArrayList<>();
-        for (OrderInfo order : result.getRecords()) {
-            OrderListVO vo = buildOrderListVO(order);
-            voList.add(vo);
-
-            statsMap.merge("total", 1L, Long::sum);
-            String s = vo.getStatus();
-            if (s != null) {
-                switch (s) {
-                    case "RUNNING":
-                        statsMap.merge("running", 1L, Long::sum);
-                        break;
-                    case "URGENT":
-                        statsMap.merge("urgent", 1L, Long::sum);
-                        break;
-                    case "DELAYED":
-                        statsMap.merge("delayed", 1L, Long::sum);
-                        break;
-                    case "COMPLETED":
-                        statsMap.merge("completed", 1L, Long::sum);
-                        break;
-                    case "NOT_STARTED":
-                        statsMap.merge("notStarted", 1L, Long::sum);
-                        break;
-                }
-            }
+        // 构建全部 VO
+        List<OrderListVO> allVOs = new ArrayList<>();
+        for (OrderInfo order : allOrders) {
+            allVOs.add(buildOrderListVO(order));
         }
 
-        // 如果传入 status 筛选，覆盖 stats 为当前筛选结果（仅统计当前页的 status 分布即可）
-        // 实际项目的 stats 应反映全量统计，这里为简化，用当前结果覆盖
+        // Java 层 status 过滤 (RUNNING/URGENT/DELAYED)
+        if (needJavaFilter) {
+            String filterStatus = status;
+            allVOs = allVOs.stream()
+                .filter(vo -> filterStatus.equals(vo.getStatus()))
+                .collect(Collectors.toList());
+        }
+
+        // Java 层排序 (urgency)
+        if (needJavaSort && "urgency".equals(sortBy)) {
+            allVOs.sort(Comparator.comparing(
+                vo -> vo.getDaysRemaining() != null ? vo.getDaysRemaining() : Long.MAX_VALUE));
+        }
+
+        // Java 层分页
+        long total = allVOs.size();
+        int fromIndex = (page - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, allVOs.size());
+        List<OrderListVO> pageVOs = fromIndex < total
+            ? allVOs.subList(fromIndex, toIndex)
+            : new ArrayList<>();
+
+        // 基于全部过滤后 VO 统计 stats
         Map<String, Long> stats = new HashMap<>();
-        stats.put("total", statsMap.get("total"));
-        stats.put("running", statsMap.get("running"));
-        stats.put("urgent", statsMap.get("urgent"));
-        stats.put("delayed", statsMap.get("delayed"));
-        stats.put("completed", statsMap.get("completed"));
-        stats.put("notStarted", statsMap.get("notStarted"));
+        stats.put("total", total);
+        stats.put("running", allVOs.stream().filter(vo -> "RUNNING".equals(vo.getStatus())).count());
+        stats.put("urgent", allVOs.stream().filter(vo -> "URGENT".equals(vo.getStatus())).count());
+        stats.put("delayed", allVOs.stream().filter(vo -> "DELAYED".equals(vo.getStatus())).count());
+        stats.put("completed", allVOs.stream().filter(vo -> "COMPLETED".equals(vo.getStatus())).count());
+        stats.put("notStarted", allVOs.stream().filter(vo -> "NOT_STARTED".equals(vo.getStatus())).count());
 
         OrderPageVO pageVO = new OrderPageVO();
-        pageVO.setList(voList);
+        pageVO.setList(pageVOs);
         pageVO.setStats(stats);
-        pageVO.setTotal(result.getTotal());
-        pageVO.setPage(result.getCurrent());
-        pageVO.setSize(result.getSize());
+        pageVO.setTotal(total);
+        pageVO.setPage((long) page);
+        pageVO.setSize((long) pageSize);
         return pageVO;
     }
 
