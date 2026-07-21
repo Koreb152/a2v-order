@@ -1,6 +1,8 @@
 package com.a2v.server.controller;
 
+import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.entity.Result;
+import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ExportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,9 +24,11 @@ import java.time.format.DateTimeFormatter;
 public class ExportController {
 
     private final ExportService exportService;
+    private final OrderInfoMapper orderInfoMapper;
 
-    public ExportController(ExportService exportService) {
+    public ExportController(ExportService exportService, OrderInfoMapper orderInfoMapper) {
         this.exportService = exportService;
+        this.orderInfoMapper = orderInfoMapper;
     }
 
     /**
@@ -50,8 +54,10 @@ public class ExportController {
     @GetMapping("/order/{orderId}")
     @Operation(summary = "导出单个订单跟单明细")
     public void exportOrderDetail(@PathVariable String orderId, HttpServletResponse response) throws Exception {
+        OrderInfo order = orderInfoMapper.selectById(orderId);
+        String contract = order != null ? order.getContract() : orderId;
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
-        String filename = "A2V跟单明细_" + today + ".xlsx";
+        String filename = "A2V跟单明细_" + contract + "_" + today + ".xlsx";
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition",
                 "attachment;filename=" + URLEncoder.encode(filename, StandardCharsets.UTF_8));

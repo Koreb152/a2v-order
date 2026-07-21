@@ -8,11 +8,13 @@ import cn.afterturn.easypoi.excel.entity.enmus.ExcelType;
 import com.a2v.common.vo.ChecklistExportVO;
 import com.a2v.common.vo.ChecklistItemVO;
 import com.a2v.common.vo.OrderExcelVo;
+import com.a2v.server.entity.ChecklistItem;
 import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.excel.A2VExportStyler;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.ExportService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -279,40 +281,67 @@ public class ExportServiceImpl implements ExportService {
         log.info("Excel 解析完成: {} 条", list.size());
 
         // debug: 打印前 2 条
-        for (int i = 0; i < Math.min(list.size(), 2); i++) {
-            OrderExcelVo v = list.get(i);
-            log.info("导入行{}: contract={}, po={}, category={}, region={}, orderDate={}, milestoneName={}",
-                i, v.getContract(), v.getPo(), v.getCategory(), v.getRegion(), v.getOrderDate(),
-                v.getCurrentMilestoneName());
-        }
+//        for (int i = 0; i < Math.min(list.size(), 2); i++) {
+//            OrderExcelVo v = list.get(i);
+//            log.info("导入行{}: contract={}, po={}, category={}, region={}, orderDate={}, milestoneName={}",
+//                i, v.getContract(), v.getPo(), v.getCategory(), v.getRegion(), v.getOrderDate(),
+//                v.getCurrentMilestoneName());
+//        }
 
         int count = 0;
         for (OrderExcelVo vo : list) {
             if (vo.getContract() == null || vo.getContract().isBlank()) {
                 continue;
             }
-            OrderInfo order = new OrderInfo();
-            order.setId(UUID.randomUUID().toString().replace("-", "").substring(0, 8));
-            order.setContract(vo.getContract());
-            order.setPo(vo.getPo());
-            order.setCategory(vo.getCategory());
-            order.setRegion(vo.getRegion());
-            order.setQty(vo.getQty());
-            order.setFactory(vo.getFactory());
-            order.setRep(vo.getRep());
-            order.setOrderDate(vo.getOrderDate());
-            order.setShipDate(vo.getShipDate() != null ? vo.getShipDate() : vo.getPlanShipDate());
-            order.setContainerNo(vo.getContainerNo());
-            order.setForwarder(vo.getForwarder());
-            order.setRemark(vo.getRemark());
 
-            // 里程映射：优先用当前进展名反查，否则默认 0
+            // 按合同号查重：存在则更新，不存在则新建
+            OrderInfo existing = orderInfoMapper.selectOne(
+                new LambdaQueryWrapper<OrderInfo>().eq(OrderInfo::getContract, vo.getContract()));
+
             Integer cmIdx = cpaCalculatorImpl.getMilestoneIndexByName(vo.getCurrentMilestoneName());
-            order.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
 
-            orderInfoMapper.insert(order);
-            checklistItemService.batchCreateItems(order.getId());
-            count++;
+            if (existing != null) {
+                existing.setPo(vo.getPo());
+                existing.setCategory(vo.getCategory());
+                existing.setRegion(vo.getRegion());
+                existing.setQty(vo.getQty());
+                existing.setFactory(vo.getFactory());
+                existing.setRep(vo.getRep());
+                existing.setOrderDate(vo.getOrderDate());
+                existing.setShipDate(vo.getShipDate() != null ? vo.getShipDate() : vo.getPlanShipDate());
+                existing.setContainerNo(vo.getContainerNo());
+                existing.setForwarder(vo.getForwarder());
+                existing.setRemark(vo.getRemark());
+                existing.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
+
+                orderInfoMapper.updateById(existing);
+
+                // 删除旧明细后重新生成（里程可能已变）
+                checklistItemService.remove(
+                    new LambdaQueryWrapper<ChecklistItem>().eq(ChecklistItem::getOrderId, existing.getId()));
+                checklistItemService.batchCreateItems(existing.getId());
+                count++;
+            } else {
+                OrderInfo order = new OrderInfo();
+                order.setId(UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+                order.setContract(vo.getContract());
+                order.setPo(vo.getPo());
+                order.setCategory(vo.getCategory());
+                order.setRegion(vo.getRegion());
+                order.setQty(vo.getQty());
+                order.setFactory(vo.getFactory());
+                order.setRep(vo.getRep());
+                order.setOrderDate(vo.getOrderDate());
+                order.setShipDate(vo.getShipDate() != null ? vo.getShipDate() : vo.getPlanShipDate());
+                order.setContainerNo(vo.getContainerNo());
+                order.setForwarder(vo.getForwarder());
+                order.setRemark(vo.getRemark());
+                order.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
+
+                orderInfoMapper.insert(order);
+                checklistItemService.batchCreateItems(order.getId());
+                count++;
+            }
         }
 
         log.info("Excel 导入完成: 实际导入 {} 条", count);
