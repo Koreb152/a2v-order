@@ -12,7 +12,6 @@ import com.a2v.server.service.CpaVersionService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -33,8 +32,8 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
     private final ChecklistItemServiceImpl checklistItemService;
 
     public CpaVersionServiceImpl(CpaMilestoneMapper cpaMilestoneMapper,
-                                  OrderInfoMapper orderInfoMapper,
-                                  ChecklistItemServiceImpl checklistItemService) {
+                                 OrderInfoMapper orderInfoMapper,
+                                 ChecklistItemServiceImpl checklistItemService) {
         this.cpaMilestoneMapper = cpaMilestoneMapper;
         this.orderInfoMapper = orderInfoMapper;
         this.checklistItemService = checklistItemService;
@@ -45,6 +44,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
         return list(new LambdaQueryWrapper<CpaVersion>().orderByDesc(CpaVersion::getIsDefault));
     }
 
+    // 将里程碑存入缓存
     @Override
     public CpaVersion getWithMilestones(Long versionId) {
         CpaVersion version = getById(versionId);
@@ -59,6 +59,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
         return version;
     }
 
+    // 从缓存获取里程碑
     @Override
     @Cacheable(value = "cpaMilestones", key = "#versionId")
     public List<CpaMilestone> getMilestonesByVersionId(Long versionId) {
@@ -68,6 +69,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
                 .orderByAsc(CpaMilestone::getIdx));
     }
 
+    // 从缓存获取默认版本ID
     @Override
     @Cacheable(value = "defaultVersionId", key = "'default'")
     public Long getDefaultVersionId() {
@@ -83,6 +85,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
         return def.getId();
     }
 
+    // 新增版本时将缓存删除
     @Override
     @Transactional(rollbackFor = Exception.class)
     @Caching(evict = {
@@ -124,6 +127,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
         return version;
     }
 
+    // 删除版本时将缓存删除
     @Override
     @Transactional(rollbackFor = Exception.class)
     @Caching(evict = {
