@@ -9,11 +9,11 @@ import com.a2v.server.mapper.ChecklistItemMapper;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.ChecklistTemplateService;
+import com.a2v.server.websocket.WebSocketPushService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,13 +31,16 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
     private final ChecklistItemMapper checklistItemMapper;
     private final ChecklistTemplateService checklistTemplateService;
     private final OrderInfoMapper orderInfoMapper;
+    private final WebSocketPushService webSocketPushService;
 
     public ChecklistItemServiceImpl(ChecklistItemMapper checklistItemMapper,
-                                     ChecklistTemplateService checklistTemplateService,
-                                     OrderInfoMapper orderInfoMapper) {
+                                    ChecklistTemplateService checklistTemplateService,
+                                    OrderInfoMapper orderInfoMapper,
+                                    WebSocketPushService webSocketPushService) {
         this.checklistItemMapper = checklistItemMapper;
         this.checklistTemplateService = checklistTemplateService;
         this.orderInfoMapper = orderInfoMapper;
+        this.webSocketPushService = webSocketPushService;
     }
 
     /**
@@ -90,7 +93,12 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
         if (remark != null) {
             item.setRemark(remark);
         }
-        return checklistItemMapper.updateById(item) > 0;
+        // 如果更新成功，推送更新消息
+        boolean updated = checklistItemMapper.updateById(item) > 0;
+        if (updated) {
+            webSocketPushService.pushChecklistUpdated(item.getOrderId(), item.getItemNo());
+        }
+        return updated;
     }
 
     /**
@@ -135,11 +143,16 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
                     if (keyMilestone > currentCm) {
                         order.setCurrentMilestone(keyMilestone);
                         orderInfoMapper.updateById(order);
+                        webSocketPushService.pushOrderUpdated(orderId);
                         log.info("BR-4 推进里程碑: orderId={}, itemNo={}, cm={}->{}",
                             orderId, itemNo, currentCm, keyMilestone);
                     }
                 }
             }
+        }
+
+        if (updated) {
+            webSocketPushService.pushChecklistUpdated(orderId, itemNo);
         }
         return updated;
     }

@@ -9,6 +9,7 @@ import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.CpaVersionService;
 import com.a2v.server.service.OrderInfoService;
+import com.a2v.server.websocket.WebSocketPushService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
 
     @Autowired
     private CpaCalculatorImpl cpaCalculatorImpl;
+
+    @Autowired
+    private WebSocketPushService webSocketPushService;
 
     /**
      * 新建订单：写入 order_info → 自动生成 29 条跟单明细（status=NOT_STARTED）
@@ -68,6 +72,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         //插入对应跟单明细
         if (ok) {
             checklistItemService.batchCreateItems(order.getId());
+            webSocketPushService.pushOrderListChanged();
             log.info("订单创建成功: id={}, contract={}", order.getId(), order.getContract());
         }
         return ok;
@@ -135,6 +140,8 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         order.setUpdatedBy(SecurityContextHolder.getContext().getAuthentication().getName());
         boolean ok = orderInfoMapper.updateById(order) > 0;
         if (ok) {
+            webSocketPushService.pushOrderListChanged();
+            webSocketPushService.pushOrderUpdated(id);
             log.info("订单更新成功: id={}", id);
         }
         return ok;
@@ -153,6 +160,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         }
         boolean ok = orderInfoMapper.deleteById(id) > 0;
         if (ok) {
+            webSocketPushService.pushOrderListChanged();
             log.info("订单删除成功: id={}", id);
         }
         return ok;
@@ -229,13 +237,29 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         boolean needJavaSort = false;
         if (StringUtils.hasText(sortBy)) {
             switch (sortBy) {
-                case "orderDateDesc": wrapper.orderByDesc(OrderInfo::getOrderDate); break;
-                case "orderDateAsc":  wrapper.orderByAsc(OrderInfo::getOrderDate); break;
-                case "shipDate": case "shipDateDesc": wrapper.orderByDesc(OrderInfo::getShipDate); break;
-                case "contractAsc":  wrapper.orderByAsc(OrderInfo::getContract); break;
-                case "contractDesc": wrapper.orderByDesc(OrderInfo::getContract); break;
-                case "urgency": needJavaSort = true; wrapper.orderByDesc(OrderInfo::getUpdatedAt); break;
-                default: wrapper.orderByDesc(OrderInfo::getUpdatedAt); break;
+                case "orderDateDesc":
+                    wrapper.orderByDesc(OrderInfo::getOrderDate);
+                    break;
+                case "orderDateAsc":
+                    wrapper.orderByAsc(OrderInfo::getOrderDate);
+                    break;
+                case "shipDate":
+                case "shipDateDesc":
+                    wrapper.orderByDesc(OrderInfo::getShipDate);
+                    break;
+                case "contractAsc":
+                    wrapper.orderByAsc(OrderInfo::getContract);
+                    break;
+                case "contractDesc":
+                    wrapper.orderByDesc(OrderInfo::getContract);
+                    break;
+                case "urgency":
+                    needJavaSort = true;
+                    wrapper.orderByDesc(OrderInfo::getUpdatedAt);
+                    break;
+                default:
+                    wrapper.orderByDesc(OrderInfo::getUpdatedAt);
+                    break;
             }
         } else {
             wrapper.orderByDesc(OrderInfo::getUpdatedAt);

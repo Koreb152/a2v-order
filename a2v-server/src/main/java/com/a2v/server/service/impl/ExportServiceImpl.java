@@ -14,6 +14,7 @@ import com.a2v.server.excel.A2VExportStyler;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
 import com.a2v.server.service.ExportService;
+import com.a2v.server.websocket.WebSocketPushService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -41,13 +42,16 @@ public class ExportServiceImpl implements ExportService {
     private final OrderInfoMapper orderInfoMapper;
     private final ChecklistItemService checklistItemService;
     private final CpaCalculatorImpl cpaCalculatorImpl;
+    private final WebSocketPushService webSocketPushService;
 
     public ExportServiceImpl(OrderInfoMapper orderInfoMapper,
                              ChecklistItemService checklistItemService,
-                             CpaCalculatorImpl cpaCalculatorImpl) {
+                             CpaCalculatorImpl cpaCalculatorImpl,
+                             WebSocketPushService webSocketPushService) {
         this.orderInfoMapper = orderInfoMapper;
         this.checklistItemService = checklistItemService;
         this.cpaCalculatorImpl = cpaCalculatorImpl;
+        this.webSocketPushService = webSocketPushService;
     }
 
     /**
@@ -338,6 +342,8 @@ public class ExportServiceImpl implements ExportService {
         }
 
         log.info("Excel 导入完成: 实际导入 {} 条", count);
+        webSocketPushService.pushImportCompleted(count);
+        webSocketPushService.pushOrderListChanged();
         return count;
     }
 
