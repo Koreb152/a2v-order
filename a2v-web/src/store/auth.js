@@ -16,12 +16,13 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = saved
     }
     if (info) {
-      try { userInfo.value = JSON.parse(info) } catch {}
+      try { userInfo.value = JSON.parse(info) } catch { /* corrupted localStorage, ignore */ }
     }
     if (token.value) {
       try {
         await fetchUserInfo()
-      } catch {
+      } catch (e) {
+        console.error('获取用户信息失败:', e)
         token.value = null
         userInfo.value = null
         localStorage.removeItem('token')

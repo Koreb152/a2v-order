@@ -152,7 +152,9 @@ async function handleDelete(id) {
   try {
     await ElMessageBox.confirm('确认删除该用户？', '警告', { type: 'warning' })
     await store.deleteUser(id)
-  } catch {}
+  } catch (e) {
+    if (e !== 'cancel') console.error(e)
+  }
 }
 </script>
 

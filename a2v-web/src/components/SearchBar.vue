@@ -21,9 +21,7 @@
       <el-option v-for="r in REGIONS" :key="r.value" :label="r.label" :value="r.value" />
     </el-select>
     <el-select v-model="local.rep" placeholder="业务员" clearable style="width: 110px;" @change="emitSearch">
-      <el-option label="小王" value="小王" />
-      <el-option label="小李" value="小李" />
-      <el-option label="小张" value="小张" />
+      <el-option v-for="r in REP_LIST" :key="r" :label="r" :value="r" />
     </el-select>
     <el-select v-model="local.sortBy" placeholder="排序" clearable style="width: 130px;" @change="emitSearch">
       <el-option label="紧急优先" value="urgency" />
@@ -41,7 +39,7 @@
 <script setup>
 import { reactive, ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { CATEGORIES, REGIONS } from '@/utils/constants'
+import { CATEGORIES, REGIONS, REP_LIST } from '@/utils/constants'
 import { useAuthStore } from '@/store/auth'
 import { importExcel } from '@/api/export'
 
@@ -86,7 +84,9 @@ async function handleFile(e) {
     const msg = await importExcel(file)
     ElMessage.success(msg)
     emit('imported')
-  } catch {}
+  } catch (e) {
+    console.error('导入失败:', e)
+  }
 }
 </script>
 

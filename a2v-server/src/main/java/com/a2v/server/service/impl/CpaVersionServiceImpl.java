@@ -13,6 +13,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,14 +26,19 @@ import java.util.List;
 public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVersion>
     implements CpaVersionService {
 
-    @Autowired
-    private CpaMilestoneMapper cpaMilestoneMapper;
+    private static final int SHIP_MILESTONE_IDX = 8;
 
-    @Autowired
-    private OrderInfoMapper orderInfoMapper;
+    private final CpaMilestoneMapper cpaMilestoneMapper;
+    private final OrderInfoMapper orderInfoMapper;
+    private final ChecklistItemServiceImpl checklistItemService;
 
-    @Autowired
-    private ChecklistItemServiceImpl checklistItemService;
+    public CpaVersionServiceImpl(CpaMilestoneMapper cpaMilestoneMapper,
+                                  OrderInfoMapper orderInfoMapper,
+                                  ChecklistItemServiceImpl checklistItemService) {
+        this.cpaMilestoneMapper = cpaMilestoneMapper;
+        this.orderInfoMapper = orderInfoMapper;
+        this.checklistItemService = checklistItemService;
+    }
 
     @Override
     public List<CpaVersion> listAll() {
@@ -52,6 +60,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
     }
 
     @Override
+    @Cacheable(value = "cpaMilestones", key = "#versionId")
     public List<CpaMilestone> getMilestonesByVersionId(Long versionId) {
         return cpaMilestoneMapper.selectList(
             new LambdaQueryWrapper<CpaMilestone>()
@@ -60,6 +69,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
     }
 
     @Override
+    @Cacheable(value = "defaultVersionId", key = "'default'")
     public Long getDefaultVersionId() {
         CpaVersion def = getOne(new LambdaQueryWrapper<CpaVersion>()
             .eq(CpaVersion::getIsDefault, 1));
@@ -75,6 +85,11 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Caching(evict = {
+        @CacheEvict(value = "cpaMilestones", key = "#version.id", condition = "#version.id != null"),
+        @CacheEvict(value = "cpaVersions", allEntries = true),
+        @CacheEvict(value = "defaultVersionId", allEntries = true)
+    }) // Spring Cache 在修改数据之后将原来旧数据的缓存删除
     public CpaVersion saveVersion(CpaVersion version) {
         boolean isNew = version.getId() == null;
         log.info("saveVersion: isNew={}, name={}, milestones={}", isNew, version.getName(),
@@ -111,6 +126,11 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Caching(evict = {
+        @CacheEvict(value = "cpaMilestones", key = "#versionId"),
+        @CacheEvict(value = "cpaVersions", allEntries = true),
+        @CacheEvict(value = "defaultVersionId", allEntries = true)
+    })
     public void deleteVersion(Long versionId) {
         CpaVersion version = getById(versionId);
         if (version == null) {
@@ -140,7 +160,7 @@ public class CpaVersionServiceImpl extends ServiceImpl<CpaVersionMapper, CpaVers
     private void recalculateOrdersByVersion(Long versionId) {
         List<CpaMilestone> milestones = getMilestonesByVersionId(versionId);
         Integer shipOffset = milestones.stream()
-            .filter(m -> m.getIdx() == 8)
+            .filter(m -> m.getIdx() == SHIP_MILESTONE_IDX)
             .findFirst()
             .map(CpaMilestone::getOffsetDays)
             .orElse(null);

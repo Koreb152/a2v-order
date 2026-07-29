@@ -31,6 +31,7 @@ import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useOrdersStore } from '@/store/orders'
+import { downloadAllOrders } from '@/api/export'
 import StatCards from '@/components/StatCards.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import OrderTable from '@/components/OrderTable.vue'
@@ -67,22 +68,23 @@ async function handleDelete(id) {
     await ElMessageBox.confirm('确认删除该订单？', '提示', { type: 'warning' })
     await ordersStore.deleteOrder(id)
     await ordersStore.fetchList()
-  } catch {}
+  } catch (e) {
+    if (e !== 'cancel') console.error(e)
+  }
 }
 
-function handleExport() {
-  const url = '/api/export/excel'
-  fetch(url, {
-    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-  })
-    .then(res => res.blob())
-    .then(blob => {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `A2V生产进度_${new Date().toISOString().slice(0, 10)}.xlsx`
-      a.click()
-      URL.revokeObjectURL(a.href)
-    })
+async function handleExport() {
+  try {
+    const res = await downloadAllOrders()
+    const blob = res.data
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `A2V生产进度_${new Date().toISOString().slice(0, 10)}.xlsx`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  } catch (e) {
+    console.error('导出失败:', e)
+  }
 }
 </script>
 

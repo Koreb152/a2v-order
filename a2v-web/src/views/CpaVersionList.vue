@@ -107,7 +107,9 @@ async function loadMilestones() {
     if (version && version.milestones) {
       form.milestones = version.milestones.map(m => ({ ...m }))
     }
-  } catch {}
+  } catch (e) {
+    console.error('加载里程碑失败:', e)
+  }
 }
 
 function openDialog(row) {
@@ -142,7 +144,9 @@ async function handleDelete(id) {
   try {
     await ElMessageBox.confirm('删除该版本后，关联订单将移至默认版本。确认删除？', '警告', { type: 'warning' })
     await store.deleteVersion(id)
-  } catch {}
+  } catch (e) {
+    if (e !== 'cancel') console.error(e)
+  }
 }
 </script>
 

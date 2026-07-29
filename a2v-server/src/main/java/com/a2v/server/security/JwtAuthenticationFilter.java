@@ -35,10 +35,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {//OncePerRequ
                                     FilterChain filterChain) throws ServletException, IOException {
         String path = request.getRequestURI();
         String token = getTokenFromRequest(request);
-        // 兜底：也尝试从 URL 参数取（方便 Knife4j 等工具调试）
-        if (token == null) {
-            token = request.getParameter("token");
-        }
         if (token == null) {
             log.debug("JWT 过滤: 无 Token, path={}", path);
             filterChain.doFilter(request, response);

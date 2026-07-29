@@ -35,6 +35,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public Result<Void> handleException(Exception e) {
         log.error("未捕获异常", e);
-        return Result.error(500, "服务器内部错误: " + e.getMessage());
+        return Result.error(500, "服务器内部错误");
     }
 }

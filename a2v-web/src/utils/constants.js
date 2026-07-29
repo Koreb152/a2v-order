@@ -39,6 +39,8 @@ export const ROLES = [
   { value: 'VIEWER', label: '只读' }
 ]
 
+export const REP_LIST = ['小王', '小李', '小张']
+
 export const MILESTONES = [
   { idx: 0, name: '未开始' },
   { idx: 1, name: '下单 (PO 确认)' },

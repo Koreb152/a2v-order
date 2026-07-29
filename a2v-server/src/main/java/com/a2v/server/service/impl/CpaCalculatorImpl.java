@@ -3,7 +3,6 @@ package com.a2v.server.service.impl;
 import com.a2v.server.entity.CpaMilestone;
 import com.a2v.server.service.CpaCalculatorService;
 import com.a2v.server.service.CpaVersionService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -17,8 +16,11 @@ public class CpaCalculatorImpl implements CpaCalculatorService {
 
     private static final int MAX_MILESTONE_IDX = 8;
 
-    @Autowired
-    private CpaVersionService cpaVersionService;
+    private final CpaVersionService cpaVersionService;
+
+    public CpaCalculatorImpl(CpaVersionService cpaVersionService) {
+        this.cpaVersionService = cpaVersionService;
+    }
 
     private List<CpaMilestone> getMilestones(Long cpaVersionId) {
         Long vid = (cpaVersionId != null) ? cpaVersionId : cpaVersionService.getDefaultVersionId();

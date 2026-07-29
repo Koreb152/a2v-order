@@ -280,14 +280,6 @@ public class ExportServiceImpl implements ExportService {
         List<OrderExcelVo> list = ExcelImportUtil.importExcel(inputStream, OrderExcelVo.class, params);
         log.info("Excel 解析完成: {} 条", list.size());
 
-        // debug: 打印前 2 条
-//        for (int i = 0; i < Math.min(list.size(), 2); i++) {
-//            OrderExcelVo v = list.get(i);
-//            log.info("导入行{}: contract={}, po={}, category={}, region={}, orderDate={}, milestoneName={}",
-//                i, v.getContract(), v.getPo(), v.getCategory(), v.getRegion(), v.getOrderDate(),
-//                v.getCurrentMilestoneName());
-//        }
-
         int count = 0;
         for (OrderExcelVo vo : list) {
             if (vo.getContract() == null || vo.getContract().isBlank()) {
@@ -323,7 +315,7 @@ public class ExportServiceImpl implements ExportService {
                 count++;
             } else {
                 OrderInfo order = new OrderInfo();
-                order.setId(UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+                order.setId(UUID.randomUUID().toString().replace("-", ""));
                 order.setContract(vo.getContract());
                 order.setPo(vo.getPo());
                 order.setCategory(vo.getCategory());

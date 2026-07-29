@@ -1,5 +1,6 @@
 package com.a2v.server.controller;
 
+import com.a2v.common.dto.ChecklistUpdateDTO;
 import com.a2v.common.dto.OrderInfoDTO;
 import com.a2v.common.vo.ChecklistItemVO;
 import com.a2v.common.vo.OrderListVO;
@@ -15,9 +16,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @RestController
@@ -119,13 +118,10 @@ public class OrderInfoController {
     @Operation(summary = "更新单条跟单明细")
     public Result<Boolean> updateChecklistItem(@PathVariable String id,
                                                @PathVariable int itemNo,
-                                               @RequestBody Map<String, Object> body) {
-        String status = (String) body.get("status");
-        LocalDate actualDate = body.get("actualDate") != null
-            ? LocalDate.parse(body.get("actualDate").toString()) : null;
-        String remark = (String) body.get("remark");
-        log.info("更新清单明细: orderId={}, itemNo={}, status={}", id, itemNo, status);
-        Boolean ok = checklistItemService.updateItemByItemNo(id, itemNo, status, actualDate, remark);
+                                               @RequestBody ChecklistUpdateDTO body) {
+        log.info("更新清单明细: orderId={}, itemNo={}, status={}", id, itemNo, body.getStatus());
+        Boolean ok = checklistItemService.updateItemByItemNo(id, itemNo,
+            body.getStatus(), body.getActualDate(), body.getRemark());
         return ok ? Result.success() : Result.error();
     }
 }

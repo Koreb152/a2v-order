@@ -2,8 +2,8 @@ package com.a2v.server.controller;
 
 import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.entity.Result;
-import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ExportService;
+import com.a2v.server.service.OrderInfoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,11 +24,11 @@ import java.time.format.DateTimeFormatter;
 public class ExportController {
 
     private final ExportService exportService;
-    private final OrderInfoMapper orderInfoMapper;
+    private final OrderInfoService orderInfoService;
 
-    public ExportController(ExportService exportService, OrderInfoMapper orderInfoMapper) {
+    public ExportController(ExportService exportService, OrderInfoService orderInfoService) {
         this.exportService = exportService;
-        this.orderInfoMapper = orderInfoMapper;
+        this.orderInfoService = orderInfoService;
     }
 
     /**
@@ -54,7 +54,7 @@ public class ExportController {
     @GetMapping("/order/{orderId}")
     @Operation(summary = "导出单个订单跟单明细")
     public void exportOrderDetail(@PathVariable String orderId, HttpServletResponse response) throws Exception {
-        OrderInfo order = orderInfoMapper.selectById(orderId);
+        OrderInfo order = orderInfoService.getOrderById(orderId);
         String contract = order != null ? order.getContract() : orderId;
         String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         String filename = "A2V跟单明细_" + contract + "_" + today + ".xlsx";

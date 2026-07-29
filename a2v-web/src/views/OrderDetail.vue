@@ -57,6 +57,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
 import { useOrdersStore } from '@/store/orders'
 import { useAuthStore } from '@/store/auth'
+import { downloadOrderDetail } from '@/api/export'
 import { ORDER_STATUS, MILESTONES } from '@/utils/constants'
 import PageContainer from '@/components/PageContainer.vue'
 import OrderBasicInfo from '@/components/OrderBasicInfo.vue'
@@ -134,7 +135,9 @@ async function handleChecklistUpdate(itemNo, data) {
   try {
     await ordersStore.updateChecklistItem(route.params.id, itemNo, data)
     await ordersStore.fetchDetail(route.params.id)
-  } catch {}
+  } catch (e) {
+    console.error('更新明细失败:', e)
+  }
 }
 
 async function handleDelete() {
@@ -142,21 +145,23 @@ async function handleDelete() {
     await ElMessageBox.confirm('确认删除该订单及其全部明细？', '警告', { type: 'warning' })
     await ordersStore.deleteOrder(route.params.id)
     router.push('/dashboard')
-  } catch {}
+  } catch (e) {
+    if (e !== 'cancel') console.error(e)
+  }
 }
 
-function handleExportDetail() {
-  fetch(`/api/export/order/${route.params.id}`, {
-    headers: { Authorization: `Bearer ${localStorage.getItem('token')}` }
-  })
-    .then(r => r.blob())
-    .then(blob => {
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(blob)
-      a.download = `A2V跟单明细_${new Date().toISOString().slice(0, 10)}.xlsx`
-      a.click()
-      URL.revokeObjectURL(a.href)
-    })
+async function handleExportDetail() {
+  try {
+    const res = await downloadOrderDetail(route.params.id)
+    const blob = res.data
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `A2V跟单明细_${new Date().toISOString().slice(0, 10)}.xlsx`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  } catch (e) {
+    console.error('导出明细失败:', e)
+  }
 }
 </script>
 

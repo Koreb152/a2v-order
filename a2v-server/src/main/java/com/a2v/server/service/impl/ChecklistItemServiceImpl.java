@@ -28,14 +28,17 @@ import java.util.stream.Collectors;
 public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, ChecklistItem>
     implements ChecklistItemService {
 
-    @Autowired
-    private ChecklistItemMapper checklistItemMapper;
+    private final ChecklistItemMapper checklistItemMapper;
+    private final ChecklistTemplateService checklistTemplateService;
+    private final OrderInfoMapper orderInfoMapper;
 
-    @Autowired
-    private ChecklistTemplateService checklistTemplateService;
-
-    @Autowired
-    private OrderInfoMapper orderInfoMapper;
+    public ChecklistItemServiceImpl(ChecklistItemMapper checklistItemMapper,
+                                     ChecklistTemplateService checklistTemplateService,
+                                     OrderInfoMapper orderInfoMapper) {
+        this.checklistItemMapper = checklistItemMapper;
+        this.checklistTemplateService = checklistTemplateService;
+        this.orderInfoMapper = orderInfoMapper;
+    }
 
     /**
      * 根据清单模板为订单批量创建 29 条明细，初始状态为 NOT_STARTED
@@ -153,6 +156,7 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
      * 查询订单明细并合并模板字段
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public List<ChecklistItemVO> getItemsWithTemplate(String orderId) {
         List<ChecklistItem> items = getItemsByOrderId(orderId);
         // 如果明细为空，自动补建（兜底：防止因模板表为空或导入时未创建明细导致空白）

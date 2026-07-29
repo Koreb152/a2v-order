@@ -3,9 +3,9 @@
     <div class="login-card">
       <h2>A2V 订单统筹工作台</h2>
       <p>登录以继续</p>
-      <el-form @submit.prevent="handleLogin">
-        <el-form-item><el-input v-model="username" placeholder="用户名" prefix-icon="User" /></el-form-item>
-        <el-form-item><el-input v-model="password" type="password" placeholder="密码" prefix-icon="Lock" show-password /></el-form-item>
+      <el-form ref="formRef" :model="form" :rules="rules" @submit.prevent="handleLogin">
+        <el-form-item prop="username"><el-input v-model="form.username" placeholder="用户名" prefix-icon="User" /></el-form-item>
+        <el-form-item prop="password"><el-input v-model="form.password" type="password" placeholder="密码" prefix-icon="Lock" show-password /></el-form-item>
         <el-form-item><el-button type="primary" native-type="submit" :loading="loading" style="width:100%">登 录</el-button></el-form-item>
       </el-form>
     </div>
@@ -13,17 +13,24 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, reactive } from 'vue'
 import { useAuthStore } from '@/store/auth'
 
 const authStore = useAuthStore()
-const username = ref('')
-const password = ref('')
+const formRef = ref(null)
+const form = reactive({ username: '', password: '' })
 const loading = ref(false)
 
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
+
 async function handleLogin() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
   loading.value = true
-  try { await authStore.login(username.value, password.value) } catch {}
+  try { await authStore.login(form.username, form.password) } catch (e) { console.error('登录失败:', e) }
   finally { loading.value = false }
 }
 </script>

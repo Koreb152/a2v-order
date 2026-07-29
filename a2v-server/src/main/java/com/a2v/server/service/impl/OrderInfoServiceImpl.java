@@ -45,7 +45,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     @Transactional(rollbackFor = Exception.class)
     public Boolean addOrder(OrderInfoDTO dto) {
         OrderInfo order = new OrderInfo();
-        order.setId(UUID.randomUUID().toString().replace("-", "").substring(0, 8));
+        order.setId(UUID.randomUUID().toString().replace("-", ""));
         order.setContract(dto.getContract());
         order.setPo(dto.getPo());
         order.setCategory(dto.getCategory());
@@ -244,10 +244,23 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         // 查询全部匹配记录（不分页）
         List<OrderInfo> allOrders = orderInfoMapper.selectList(wrapper);
 
+        // 预加载 CPA 版本名称，避免 N+1 查询
+        Set<Long> versionIds = allOrders.stream()
+            .map(OrderInfo::getCpaVersionId)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+        Map<Long, String> versionNameMap = new HashMap<>();
+        for (Long vid : versionIds) {
+            com.a2v.server.entity.CpaVersion cv = cpaVersionService.getById(vid);
+            if (cv != null) {
+                versionNameMap.put(vid, cv.getName());
+            }
+        }
+
         // 构建全部 VO
         List<OrderListVO> allVOs = new ArrayList<>();
         for (OrderInfo order : allOrders) {
-            allVOs.add(buildOrderListVO(order));
+            allVOs.add(buildOrderListVO(order, versionNameMap));
         }
 
         // Java 层 status 过滤 (RUNNING/URGENT/DELAYED)
@@ -294,16 +307,24 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
      * 构建台账 VO：复制基础字段后，通过 CpaCalculator 填充派生字段 CPA实时计算
      */
     private OrderListVO buildOrderListVO(OrderInfo order) {
+        return buildOrderListVO(order, Collections.emptyMap());
+    }
+
+    private OrderListVO buildOrderListVO(OrderInfo order, Map<Long, String> versionNameMap) {
         OrderListVO vo = new OrderListVO();
         BeanUtils.copyProperties(order, vo);
 
         int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
         Long cpaVerId = order.getCpaVersionId();
 
-        // 填充 CPA 版本名称
+        // 填充 CPA 版本名称（优先从预加载 Map 取，未命中则单独查询）
         if (cpaVerId != null) {
-            com.a2v.server.entity.CpaVersion cpaVer = cpaVersionService.getById(cpaVerId);
-            vo.setCpaVersionName(cpaVer != null ? cpaVer.getName() : null);
+            String name = versionNameMap.get(cpaVerId);
+            if (name == null && !versionNameMap.containsKey(cpaVerId)) {
+                com.a2v.server.entity.CpaVersion cpaVer = cpaVersionService.getById(cpaVerId);
+                name = cpaVer != null ? cpaVer.getName() : null;
+            }
+            vo.setCpaVersionName(name);
         }
         vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm, cpaVerId));
         vo.setNextPlanDate(cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm, cpaVerId));
