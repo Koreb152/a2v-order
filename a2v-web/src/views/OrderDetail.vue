@@ -105,8 +105,17 @@ const progressPct = computed(() => {
 })
 
 onMounted(async () => {
-  await ordersStore.fetchDetail(route.params.id)
-  await ordersStore.fetchChecklist(route.params.id)
+  try {
+    await ordersStore.fetchDetail(route.params.id)
+  } catch (e) {
+    console.error('fetchDetail failed:', e)
+    return
+  }
+  try {
+    await ordersStore.fetchChecklist(route.params.id)
+  } catch (e) {
+    console.error('fetchChecklist failed:', e)
+  }
 })
 
 async function handleSaveAll() {

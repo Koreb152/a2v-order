@@ -1,8 +1,8 @@
 package com.a2v.server.service.impl;
 
-import com.a2v.server.entity.MilestoneConfig;
+import com.a2v.server.entity.CpaMilestone;
 import com.a2v.server.service.CpaCalculatorService;
-import com.a2v.server.service.MilestoneService;
+import com.a2v.server.service.CpaVersionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -12,74 +12,65 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
-/**
- * CPA 关键路径计算器，根据下单日、当前里程碑和里程碑配置计算订单的派生字段。
- * 所有方法均为纯计算，不修改数据库。
- */
 @Component
 public class CpaCalculatorImpl implements CpaCalculatorService {
 
-    @Autowired
-    private MilestoneService milestoneConfigService;
+    private static final int MAX_MILESTONE_IDX = 8;
 
-    /**
-     * 获取当前里程碑名称
-     */
+    @Autowired
+    private CpaVersionService cpaVersionService;
+
+    private List<CpaMilestone> getMilestones(Long cpaVersionId) {
+        Long vid = (cpaVersionId != null) ? cpaVersionId : cpaVersionService.getDefaultVersionId();
+        return cpaVersionService.getMilestonesByVersionId(vid);
+    }
+
     @Override
-    public String calcCurrentMilestoneName(int cm) {
-        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
-        return configs.stream()
+    public String calcCurrentMilestoneName(int cm, Long cpaVersionId) {
+        List<CpaMilestone> ms = getMilestones(cpaVersionId);
+        return ms.stream()
             .filter(c -> c.getIdx() == cm)
             .findFirst()
-            .map(MilestoneConfig::getName)
+            .map(CpaMilestone::getName)
             .orElse("未开始");
     }
 
-    /**
-     * 根据里程碑名称反查索引
-     */
     @Override
-    public Integer getMilestoneIndexByName(String name) {
+    public Integer getMilestoneIndexByName(String name, Long cpaVersionId) {
         if (name == null || name.isBlank()) {
             return null;
         }
-        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
-        return configs.stream()
+        List<CpaMilestone> ms = getMilestones(cpaVersionId);
+        return ms.stream()
             .filter(c -> name.equals(c.getName()))
             .findFirst()
-            .map(MilestoneConfig::getIdx)
+            .map(CpaMilestone::getIdx)
             .orElse(null);
     }
 
-    /**
-     * 计算下一节点名称（cm < 8 时取 configs[cm+1]）
-     */
     @Override
-    public String calcNextMilestone(int cm) {
-        if (cm >= 8) {
+    public String calcNextMilestone(int cm, Long cpaVersionId) {
+        if (cm >= MAX_MILESTONE_IDX) {
             return "已完成";
         }
-        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
-        return configs.stream()
+        List<CpaMilestone> ms = getMilestones(cpaVersionId);
+        return ms.stream()
             .filter(c -> c.getIdx() == cm + 1)
             .findFirst()
-            .map(MilestoneConfig::getName)
+            .map(CpaMilestone::getName)
             .orElse("未知");
     }
 
-    /**
-     * 计算下一节点计划日期 = orderDate + offset(cm+1)
-     */
     @Override
-    public LocalDate calcNextPlanDate(LocalDate orderDate, int cm) {
-        if (cm >= 8) {
+    public LocalDate calcNextPlanDate(LocalDate orderDate, int cm, Long cpaVersionId) {
+        if (cm >= MAX_MILESTONE_IDX) {
             return null;
         }
-        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
-        Integer offsetDays = configs.stream()
+        List<CpaMilestone> ms = getMilestones(cpaVersionId);
+        Integer offsetDays = ms.stream()
             .filter(c -> c.getIdx() == cm + 1)
             .findFirst()
-            .map(MilestoneConfig::getOffsetDays)
+            .map(CpaMilestone::getOffsetDays)
             .orElse(null);
         if (offsetDays == null || orderDate == null) {
             return null;
@@ -87,9 +78,6 @@ public class CpaCalculatorImpl implements CpaCalculatorService {
         return orderDate.plusDays(offsetDays);
     }
 
-    /**
-     * 计算距今天数 = nextPlanDate - today
-     */
     @Override
     public long calcDaysRemaining(LocalDate nextPlanDate) {
         if (nextPlanDate == null) {
@@ -98,14 +86,9 @@ public class CpaCalculatorImpl implements CpaCalculatorService {
         return ChronoUnit.DAYS.between(LocalDate.now(), nextPlanDate);
     }
 
-    /**
-     * 状态判定（BR-2）：
-     * cm >= 8 → COMPLETED | cm == 0 → NOT_STARTED | days < 0 → DELAYED |
-     * 0 ≤ days ≤ 7 → URGENT | days > 7 → RUNNING
-     */
     @Override
     public String calcStatus(int cm, long daysRemaining) {
-        if (cm >= 8) {
+        if (cm >= MAX_MILESTONE_IDX) {
             return "COMPLETED";
         }
         if (cm == 0) {
@@ -120,28 +103,22 @@ public class CpaCalculatorImpl implements CpaCalculatorService {
         return "RUNNING";
     }
 
-    /**
-     * 计算完成进度 = cm / 8
-     */
     @Override
     public BigDecimal calcProgress(int cm) {
         return BigDecimal.valueOf(cm)
-            .divide(BigDecimal.valueOf(8), 3, RoundingMode.HALF_UP);
+            .divide(BigDecimal.valueOf(MAX_MILESTONE_IDX), 3, RoundingMode.HALF_UP);
     }
 
-    /**
-     * 计算计划出货日 = orderDate + offset(idx=8)
-     */
     @Override
-    public LocalDate calcPlanShipDate(LocalDate orderDate) {
+    public LocalDate calcPlanShipDate(LocalDate orderDate, Long cpaVersionId) {
         if (orderDate == null) {
             return null;
         }
-        List<MilestoneConfig> configs = milestoneConfigService.getAllConfigs();
-        Integer offsetDays = configs.stream()
-            .filter(c -> c.getIdx() == 8)//找到最晚的日期
+        List<CpaMilestone> ms = getMilestones(cpaVersionId);
+        Integer offsetDays = ms.stream()
+            .filter(c -> c.getIdx() == MAX_MILESTONE_IDX)
             .findFirst()
-            .map(MilestoneConfig::getOffsetDays)
+            .map(CpaMilestone::getOffsetDays)
             .orElse(null);
         if (offsetDays == null) {
             return null;

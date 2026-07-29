@@ -23,6 +23,8 @@ public class ChecklistItemVO {
     private LocalDate actualDate;
     /** 备注 */
     private String remark;
+    /** 计划日期 = orderDate + template.offsetDays */
+    private LocalDate planDate;
     /** 明细更新时间 */
     private LocalDateTime updatedAt;
 

@@ -22,7 +22,8 @@ public class OrderListVO {
     private String factory;
     private String rep;
     private String pm;
-    private String cpaVer;
+    private Long cpaVersionId;
+    private String cpaVersionName;
     private LocalDate orderDate;
     private Integer currentMilestone;
     private LocalDate shipDate;

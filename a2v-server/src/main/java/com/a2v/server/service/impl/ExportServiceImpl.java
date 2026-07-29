@@ -78,15 +78,16 @@ public class ExportServiceImpl implements ExportService {
 
             // CPA 派生字段
             int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-            vo.setCurrentMilestoneName(cpaCalculatorImpl.calcCurrentMilestoneName(cm));
+            Long cpaVerId = order.getCpaVersionId();
+            vo.setCurrentMilestoneName(cpaCalculatorImpl.calcCurrentMilestoneName(cm, cpaVerId));
             vo.setProgress(cpaCalculatorImpl.calcProgress(cm));
-            vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm));
-            LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm);
+            vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm, cpaVerId));
+            LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm, cpaVerId);
             vo.setNextPlanDate(nextDate);
             long days = nextDate != null ? cpaCalculatorImpl.calcDaysRemaining(nextDate) : 0;
             vo.setDaysRemaining(days);
             vo.setStatus(cpaCalculatorImpl.calcStatus(cm, days));
-            vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate()));
+            vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate(), cpaVerId));
 
             list.add(vo);
         }
@@ -124,9 +125,7 @@ public class ExportServiceImpl implements ExportService {
             vo.setMilestone(item.getMilestone());
             vo.setCpaEn(item.getCpaEn());
             vo.setOwner(item.getOwner());
-            if (order.getOrderDate() != null && item.getOffsetDays() != null) {
-                vo.setPlanDate(order.getOrderDate().plusDays(item.getOffsetDays()));
-            }
+            vo.setPlanDate(item.getPlanDate());
             vo.setActualDate(item.getActualDate());
             vo.setStatus(item.getStatus());
             vo.setRemark(item.getRemark());
@@ -185,9 +184,10 @@ public class ExportServiceImpl implements ExportService {
 
         // CPA 派生字段
         int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-        String milestoneName = cpaCalculatorImpl.calcCurrentMilestoneName(cm);
-        LocalDate planShipDate = cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate());
-        LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm);
+        Long cpaVerId = order.getCpaVersionId();
+        String milestoneName = cpaCalculatorImpl.calcCurrentMilestoneName(cm, cpaVerId);
+        LocalDate planShipDate = cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate(), cpaVerId);
+        LocalDate nextDate = cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm, cpaVerId);
         long daysRemaining = nextDate != null ? cpaCalculatorImpl.calcDaysRemaining(nextDate) : 0;
         String status = cpaCalculatorImpl.calcStatus(cm, daysRemaining);
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -298,7 +298,7 @@ public class ExportServiceImpl implements ExportService {
             OrderInfo existing = orderInfoMapper.selectOne(
                 new LambdaQueryWrapper<OrderInfo>().eq(OrderInfo::getContract, vo.getContract()));
 
-            Integer cmIdx = cpaCalculatorImpl.getMilestoneIndexByName(vo.getCurrentMilestoneName());
+            Integer cmIdx = cpaCalculatorImpl.getMilestoneIndexByName(vo.getCurrentMilestoneName(), null);
 
             if (existing != null) {
                 existing.setPo(vo.getPo());
@@ -337,6 +337,7 @@ public class ExportServiceImpl implements ExportService {
                 order.setForwarder(vo.getForwarder());
                 order.setRemark(vo.getRemark());
                 order.setCurrentMilestone(cmIdx != null ? cmIdx : 0);
+                order.setCpaVersionId(null);
 
                 orderInfoMapper.insert(order);
                 checklistItemService.batchCreateItems(order.getId());

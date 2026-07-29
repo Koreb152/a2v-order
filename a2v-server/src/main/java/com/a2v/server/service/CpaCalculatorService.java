@@ -4,13 +4,13 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public interface CpaCalculatorService {
-    String calcCurrentMilestoneName(int cm);
+    String calcCurrentMilestoneName(int cm, Long cpaVersionId);
 
-    Integer getMilestoneIndexByName(String name);
+    Integer getMilestoneIndexByName(String name, Long cpaVersionId);
 
-    String calcNextMilestone(int cm);
+    String calcNextMilestone(int cm, Long cpaVersionId);
 
-    LocalDate calcNextPlanDate(LocalDate orderDate, int cm);
+    LocalDate calcNextPlanDate(LocalDate orderDate, int cm, Long cpaVersionId);
 
     long calcDaysRemaining(LocalDate nextPlanDate);
 
@@ -18,5 +18,5 @@ public interface CpaCalculatorService {
 
     BigDecimal calcProgress(int cm);
 
-    LocalDate calcPlanShipDate(LocalDate orderDate);
+    LocalDate calcPlanShipDate(LocalDate orderDate, Long cpaVersionId);
 }

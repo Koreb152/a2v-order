@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, ChecklistItem>
-        implements ChecklistItemService {
+    implements ChecklistItemService {
 
     @Autowired
     private ChecklistItemMapper checklistItemMapper;
@@ -43,12 +43,16 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void batchCreateItems(String orderId) {
+        OrderInfo order = orderInfoMapper.selectById(orderId);
         List<ChecklistTemplate> templates = checklistTemplateService.getAllTemplates();
         for (ChecklistTemplate tpl : templates) {
             ChecklistItem item = new ChecklistItem();
             item.setOrderId(orderId);
             item.setItemNo(tpl.getItemNo());
             item.setStatus("NOT_STARTED");
+            if (order != null && order.getOrderDate() != null && tpl.getOffsetDays() != null) {
+                item.setPlanDate(order.getOrderDate().plusDays(tpl.getOffsetDays()));
+            }
             checklistItemMapper.insert(item);
         }
         log.info("为订单创建 {} 条跟单明细: orderId={}", templates.size(), orderId);
@@ -60,8 +64,8 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
     @Override
     public List<ChecklistItem> getItemsByOrderId(String orderId) {
         return list(new LambdaQueryWrapper<ChecklistItem>()
-                .eq(ChecklistItem::getOrderId, orderId)
-                .orderByAsc(ChecklistItem::getItemNo));
+            .eq(ChecklistItem::getOrderId, orderId)
+            .orderByAsc(ChecklistItem::getItemNo));
     }
 
     /**
@@ -93,10 +97,10 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Boolean updateItemByItemNo(String orderId, int itemNo, String status,
-                                       LocalDate actualDate, String remark) {
+                                      LocalDate actualDate, String remark) {
         ChecklistItem item = getOne(new LambdaQueryWrapper<ChecklistItem>()
-                .eq(ChecklistItem::getOrderId, orderId)
-                .eq(ChecklistItem::getItemNo, itemNo));
+            .eq(ChecklistItem::getOrderId, orderId)
+            .eq(ChecklistItem::getItemNo, itemNo));
         if (item == null) {
             log.warn("更新明细失败, 明细不存在: orderId={}, itemNo={}", orderId, itemNo);
             throw new BusinessException("明细项不存在");
@@ -117,10 +121,10 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
         if (updated && "COMPLETED".equals(status)) {
             List<ChecklistTemplate> templates = checklistTemplateService.getAllTemplates();
             Integer keyMilestone = templates.stream()
-                    .filter(t -> t.getItemNo() == itemNo)
-                    .findFirst()
-                    .map(ChecklistTemplate::getKeyMilestone)
-                    .orElse(null);
+                .filter(t -> t.getItemNo() == itemNo)
+                .findFirst()
+                .map(ChecklistTemplate::getKeyMilestone)
+                .orElse(null);
             if (keyMilestone != null) {
                 OrderInfo order = orderInfoMapper.selectById(orderId);
                 if (order != null) {
@@ -129,7 +133,7 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
                         order.setCurrentMilestone(keyMilestone);
                         orderInfoMapper.updateById(order);
                         log.info("BR-4 推进里程碑: orderId={}, itemNo={}, cm={}->{}",
-                                orderId, itemNo, currentCm, keyMilestone);
+                            orderId, itemNo, currentCm, keyMilestone);
                     }
                 }
             }
@@ -151,9 +155,15 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
     @Override
     public List<ChecklistItemVO> getItemsWithTemplate(String orderId) {
         List<ChecklistItem> items = getItemsByOrderId(orderId);
+        // 如果明细为空，自动补建（兜底：防止因模板表为空或导入时未创建明细导致空白）
+        if (items.isEmpty()) {
+            log.warn("订单明细为空，尝试自动补建: orderId={}", orderId);
+            batchCreateItems(orderId);
+            items = getItemsByOrderId(orderId);
+        }
         List<ChecklistTemplate> templates = checklistTemplateService.getAllTemplates();
         Map<Integer, ChecklistTemplate> tplMap = templates.stream()
-                .collect(Collectors.toMap(ChecklistTemplate::getItemNo, t -> t));
+            .collect(Collectors.toMap(ChecklistTemplate::getItemNo, t -> t));
 
         List<ChecklistItemVO> voList = new ArrayList<>();
         for (ChecklistItem item : items) {
@@ -166,5 +176,29 @@ public class ChecklistItemServiceImpl extends ServiceImpl<ChecklistItemMapper, C
             voList.add(vo);
         }
         return voList;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void regeneratePlanDates(String orderId) {
+        OrderInfo order = orderInfoMapper.selectById(orderId);
+        if (order == null || order.getOrderDate() == null) {
+            return;
+        }
+        List<ChecklistTemplate> templates = checklistTemplateService.getAllTemplates();
+        List<ChecklistItem> items = getItemsByOrderId(orderId);
+        Map<Integer, ChecklistTemplate> tplMap = templates.stream()
+            .collect(Collectors.toMap(ChecklistTemplate::getItemNo, t -> t));
+
+        for (ChecklistItem item : items) {
+            ChecklistTemplate tpl = tplMap.get(item.getItemNo());
+            if (tpl != null && tpl.getOffsetDays() != null) {
+                item.setPlanDate(order.getOrderDate().plusDays(tpl.getOffsetDays()));
+            } else {
+                item.setPlanDate(null);
+            }
+            updateById(item);
+        }
+        log.info("重算 plan_date 完成: orderId={}, count={}", orderId, items.size());
     }
 }

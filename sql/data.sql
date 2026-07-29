@@ -5,23 +5,42 @@
 USE a2v_workspace;
 
 -- -------------------------------------------
+-- 默认 CPA 版本（从原 milestone_config 迁移）
+-- -------------------------------------------
+REPLACE INTO `cpa_version` (`id`, `name`, `description`, `is_default`) VALUES
+(1, 'Default CPA', '系统默认 CPA 版本（从原全局里程碑迁移）', 1);
+
+DELETE FROM `cpa_milestone` WHERE `version_id` = 1;
+INSERT INTO `cpa_milestone` (`version_id`, `idx`, `name`, `offset_days`, `cpa_en`) VALUES
+(1, 1, '下单 (PO 确认)', 0, 'A2V to Confirm PO with Supplier'),
+(1, 2, '回签 PO / Buying Spec', 2, 'Supplier to Return Signed PO & Buying Spec'),
+(1, 3, '产前样批准', 49, 'PP Sample Approval'),
+(1, 4, 'ATP', 51, 'Approval to Production'),
+(1, 5, '产中样批准', 105, 'Production Sample Approval'),
+(1, 6, '尾期验货 FRI', 108, 'Final Random Inspection'),
+(1, 7, 'ATS', 111, 'Approval To Ship'),
+(1, 8, '出货 Handover', 113, 'Handover');
+
+-- -------------------------------------------
 -- 订单主表（5 条初始化数据）
 -- -------------------------------------------
 DELETE FROM checklist_item;
 DELETE FROM order_info;
 
-INSERT INTO order_info (id, contract, po, category, region, product, qty, factory, rep, order_date, current_milestone, ship_date, container_no, forwarder, remark) VALUES
-('a1000001', 'BB26AC01001', 'A2V-2601', 'PARTY',  'US', '派对用品', 1200, '嘉兴华丽', '小李', '2026-07-07', 7, NULL, NULL, NULL, NULL),
-('a1000002', 'BB26AC01002', 'A2V-2602', 'BAG',    'EU', '纸袋',      800, '义乌卡艺', '小王', '2026-04-20', 5, NULL, NULL, NULL, NULL),
-('a1000003', 'BB26AC01003', 'A2V-2603', 'PARTY',  'US', '派对用品', 1500, '嘉兴华丽', '小李', '2026-03-01', 3, '2026-06-20', 'MSKU7654321', 'Maersk 马士基', NULL),
-('a1000004', 'BB26AC01004', 'A2V-2604', 'CARD',   'EU', '贺卡',      600, '温州纸品', '小陈', '2026-06-01', 4, NULL, NULL, NULL, NULL),
-('a1000005', 'sqsq',       NULL,       'PARTY',  'US', '派对用品',    0, NULL,       NULL,  '2026-07-12', 1, NULL, NULL, NULL, NULL);
+INSERT INTO order_info (id, contract, po, category, region, product, qty, factory, rep, cpa_version_id, order_date, current_milestone, ship_date, container_no, forwarder, remark) VALUES
+('a1000001', 'BB26AC01001', 'A2V-2601', 'PARTY',  'US', '派对用品', 1200, '嘉兴华丽', '小李', 1, '2026-07-07', 7, NULL, NULL, NULL, NULL),
+('a1000002', 'BB26AC01002', 'A2V-2602', 'BAG',    'EU', '纸袋',      800, '义乌卡艺', '小王', 1, '2026-04-20', 5, NULL, NULL, NULL, NULL),
+('a1000003', 'BB26AC01003', 'A2V-2603', 'PARTY',  'US', '派对用品', 1500, '嘉兴华丽', '小李', 1, '2026-03-01', 3, '2026-06-20', 'MSKU7654321', 'Maersk 马士基', NULL),
+('a1000004', 'BB26AC01004', 'A2V-2604', 'CARD',   'EU', '贺卡',      600, '温州纸品', '小陈', 1, '2026-06-01', 4, NULL, NULL, NULL, NULL),
+('a1000005', 'sqsq',       NULL,       'PARTY',  'US', '派对用品',    0, NULL,       NULL,  1, '2026-07-12', 1, NULL, NULL, NULL, NULL);
 
 -- -------------------------------------------
--- 跟单明细（每个订单 29 条，从模板批量生成）
+-- 跟单明细（每个订单 29 条，从模板批量生成，含 plan_date）
 -- -------------------------------------------
-INSERT INTO checklist_item (order_id, item_no, status, actual_date, remark)
-SELECT o.id, t.item_no, 'NOT_STARTED', NULL, NULL
+INSERT INTO checklist_item (order_id, item_no, status, actual_date, plan_date, remark)
+SELECT o.id, t.item_no, 'NOT_STARTED', NULL,
+       DATE_ADD(o.order_date, INTERVAL t.offset_days DAY),
+       NULL
 FROM order_info o
 CROSS JOIN checklist_template t;
 

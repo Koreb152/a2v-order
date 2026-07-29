@@ -7,6 +7,7 @@ import com.a2v.server.entity.OrderInfo;
 import com.a2v.server.exception.BusinessException;
 import com.a2v.server.mapper.OrderInfoMapper;
 import com.a2v.server.service.ChecklistItemService;
+import com.a2v.server.service.CpaVersionService;
 import com.a2v.server.service.OrderInfoService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -32,6 +33,9 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
     private ChecklistItemService checklistItemService;
 
     @Autowired
+    private CpaVersionService cpaVersionService;
+
+    @Autowired
     private CpaCalculatorImpl cpaCalculatorImpl;
 
     /**
@@ -51,7 +55,7 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         order.setFactory(dto.getFactory());
         order.setRep(dto.getRep());
         order.setPm(dto.getPm());
-        order.setCpaVer(dto.getCpaVer());
+        order.setCpaVersionId(dto.getCpaVersionId());
         order.setOrderDate(dto.getOrderDate());
         order.setCurrentMilestone(dto.getCurrentMilestone() != null ? dto.getCurrentMilestone() : 0);
         order.setShipDate(dto.getShipDate());
@@ -107,8 +111,8 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         if (dto.getPm() != null) {
             order.setPm(dto.getPm());
         }
-        if (dto.getCpaVer() != null) {
-            order.setCpaVer(dto.getCpaVer());
+        if (dto.getCpaVersionId() != null) {
+            order.setCpaVersionId(dto.getCpaVersionId());
         }
         if (dto.getOrderDate() != null) {
             order.setOrderDate(dto.getOrderDate());
@@ -294,14 +298,21 @@ public class OrderInfoServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo
         BeanUtils.copyProperties(order, vo);
 
         int cm = order.getCurrentMilestone() != null ? order.getCurrentMilestone() : 0;
-        vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm));
-        vo.setNextPlanDate(cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm));
+        Long cpaVerId = order.getCpaVersionId();
+
+        // 填充 CPA 版本名称
+        if (cpaVerId != null) {
+            com.a2v.server.entity.CpaVersion cpaVer = cpaVersionService.getById(cpaVerId);
+            vo.setCpaVersionName(cpaVer != null ? cpaVer.getName() : null);
+        }
+        vo.setNextMilestone(cpaCalculatorImpl.calcNextMilestone(cm, cpaVerId));
+        vo.setNextPlanDate(cpaCalculatorImpl.calcNextPlanDate(order.getOrderDate(), cm, cpaVerId));
         vo.setDaysRemaining(vo.getNextPlanDate() != null
             ? cpaCalculatorImpl.calcDaysRemaining(vo.getNextPlanDate()) : 0);
         vo.setStatus(cpaCalculatorImpl.calcStatus(cm,
             vo.getDaysRemaining() != null ? vo.getDaysRemaining() : 0));
         vo.setProgress(cpaCalculatorImpl.calcProgress(cm));
-        vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate()));
+        vo.setPlanShipDate(cpaCalculatorImpl.calcPlanShipDate(order.getOrderDate(), cpaVerId));
         return vo;
     }
 }

@@ -80,7 +80,9 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="CPA版本">
-              <el-input v-model="form.cpaVer" placeholder="如 2026-Q1" />
+              <el-select v-model="form.cpaVersionId" placeholder="选择 CPA 版本" clearable style="width:100%">
+                <el-option v-for="v in cpaVersions" :key="v.id" :label="v.name" :value="v.id" />
+              </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -141,14 +143,17 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrdersStore } from '@/store/orders'
+import { useCpaStore } from '@/store/cpa'
 import { CATEGORIES, REGIONS, MILESTONES } from '@/utils/constants'
 import PageContainer from '@/components/PageContainer.vue'
 
 const router = useRouter()
 const ordersStore = useOrdersStore()
+const cpaStore = useCpaStore()
+const cpaVersions = computed(() => cpaStore.versions || [])
 const formRef = ref(null)
 const submitting = ref(false)
 
@@ -162,13 +167,17 @@ const form = reactive({
   factory: '',
   rep: '',
   pm: '',
-  cpaVer: '',
+  cpaVersionId: null,
   orderDate: '',
   currentMilestone: 0,
   shipDate: '',
   containerNo: '',
   forwarder: '',
   remark: ''
+})
+
+onMounted(() => {
+  cpaStore.fetchVersions()
 })
 
 const rules = {

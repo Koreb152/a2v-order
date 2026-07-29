@@ -32,10 +32,10 @@ const routes = [
     props: true
   },
   {
-    path: '/settings/milestones',
-    name: 'MilestoneSettings',
-    component: () => import('@/views/MilestoneSettings.vue'),
-    meta: { requiresAuth: true, roles: ['ADMIN', 'EDITOR'], title: 'CPA节点参数设置' }
+    path: '/settings/cpa-versions',
+    name: 'CpaVersionManagement',
+    component: () => import('@/views/CpaVersionList.vue'),
+    meta: { requiresAuth: true, roles: ['ADMIN', 'EDITOR'], title: 'CPA 版本管理' }
   },
   {
     path: '/settings/users',

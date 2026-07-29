@@ -36,7 +36,7 @@ public class OrderInfo {
 
     private String pm;
 
-    private String cpaVer;
+    private Long cpaVersionId;
 
     private LocalDate orderDate;
 

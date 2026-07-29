@@ -48,7 +48,11 @@
           <el-form-item label="产品"><el-input v-model="local.product" /></el-form-item>
         </el-col>
         <el-col :span="6">
-          <el-form-item label="CPA版本"><el-input v-model="local.cpaVer" /></el-form-item>
+          <el-form-item label="CPA版本">
+            <el-select v-model="local.cpaVersionId" placeholder="选择 CPA 版本" clearable style="width:100%">
+              <el-option v-for="v in cpaVersions" :key="v.id" :label="v.name" :value="v.id" />
+            </el-select>
+          </el-form-item>
         </el-col>
         <el-col :span="6">
           <el-form-item label="当前进展">
@@ -66,13 +70,21 @@
 </template>
 
 <script setup>
-import { reactive, watch } from 'vue'
+import { reactive, watch, computed, onMounted } from 'vue'
+import { useCpaStore } from '@/store/cpa'
 import { CATEGORIES, REGIONS, MILESTONES } from '@/utils/constants'
+
+const cpaStore = useCpaStore()
+const cpaVersions = computed(() => cpaStore.versions || [])
 
 const props = defineProps({ modelValue: { type: Object, default: () => ({}) } })
 const emit = defineEmits(['save'])
 
 const local = reactive({ ...props.modelValue })
+
+onMounted(() => {
+  cpaStore.fetchVersions()
+})
 
 watch(() => props.modelValue, v => {
   if (v) Object.assign(local, v)

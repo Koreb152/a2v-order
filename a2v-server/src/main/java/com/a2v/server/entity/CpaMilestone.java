@@ -8,11 +8,13 @@ import java.time.LocalDateTime;
 
 @Data
 @Accessors(chain = true)
-@TableName("milestone_config")
-public class MilestoneConfig {
+@TableName("cpa_milestone")
+public class CpaMilestone {
 
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
+
+    private Long versionId;
 
     private Integer idx;
 
@@ -22,6 +24,5 @@ public class MilestoneConfig {
 
     private String cpaEn;
 
-    @TableField(fill= FieldFill.UPDATE)
     private LocalDateTime updatedAt;
 }

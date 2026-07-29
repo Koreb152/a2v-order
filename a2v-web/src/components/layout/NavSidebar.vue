@@ -20,9 +20,9 @@
         <el-icon><Plus /></el-icon>
         <span>新建订单</span>
       </el-menu-item>
-      <el-menu-item index="/settings/milestones" v-if="canEdit" style="margin-top:12px;">
+      <el-menu-item index="/settings/cpa-versions" v-if="canEdit" style="margin-top:12px;">
         <el-icon><Setting /></el-icon>
-        <span>CPA节点参数</span>
+        <span>CPA 版本管理</span>
       </el-menu-item>
       <el-menu-item index="/settings/users" v-if="canEdit">
         <el-icon><User /></el-icon>

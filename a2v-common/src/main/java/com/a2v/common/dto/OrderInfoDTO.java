@@ -33,7 +33,7 @@ public class OrderInfoDTO {
 
     private String pm;
 
-    private String cpaVer;
+    private Long cpaVersionId;
 
     @NotNull(message = "下单日不能为空")
     private LocalDate orderDate;

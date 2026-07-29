@@ -38,4 +38,9 @@ public interface ChecklistItemService extends IService<ChecklistItem> {
      * 按订单 ID 查询明细列表
      */
     List<ChecklistItem> listByOrderId(String orderId);
+
+    /**
+     * 根据模板为订单重新生成 plan_date
+     */
+    void regeneratePlanDates(String orderId);
 }

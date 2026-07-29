@@ -26,6 +26,8 @@ public class ChecklistItem {
 
     private LocalDate actualDate;
 
+    private LocalDate planDate;
+
     private String remark;
     @TableField(fill = FieldFill.UPDATE)
     private LocalDateTime updatedAt;

@@ -52,6 +52,9 @@ export const useOrdersStore = defineStore('orders', () => {
     checklistLoading.value = true
     try {
       checklistItems.value = await checklistApi.getChecklist(orderId)
+    } catch (e) {
+      console.error('fetchChecklist error:', e)
+      checklistItems.value = []
     } finally {
       checklistLoading.value = false
     }
