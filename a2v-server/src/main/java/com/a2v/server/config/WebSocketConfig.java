@@ -30,10 +30,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // 注册STOMP端点，允许通过WebSocket访问，指定端点路径为/ws，允许跨域
+        // SockJS 端点（兜底降级，IE 等不支持 WebSocket 的旧浏览器使用）
         registry.addEndpoint("/ws")
             .addInterceptors(authHandshakeInterceptor)
             .setAllowedOriginPatterns("*")
-            .withSockJS(); // 启用SockJS，允许通过HTTP访问
+            .withSockJS();
+        // 原生 WebSocket 端点（现代浏览器使用，无需 SockJS 兼容层）
+        registry.addEndpoint("/ws")
+            .addInterceptors(authHandshakeInterceptor)
+            .setAllowedOriginPatterns("*");
     }
 }

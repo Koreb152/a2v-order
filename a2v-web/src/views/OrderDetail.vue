@@ -58,6 +58,7 @@ import { ElMessageBox } from 'element-plus'
 import { useOrdersStore } from '@/store/orders'
 import { useAuthStore } from '@/store/auth'
 import { downloadOrderDetail } from '@/api/export'
+import { subscribe } from '@/utils/websocket'
 import { ORDER_STATUS, MILESTONES } from '@/utils/constants'
 import PageContainer from '@/components/PageContainer.vue'
 import OrderBasicInfo from '@/components/OrderBasicInfo.vue'
@@ -117,6 +118,14 @@ onMounted(async () => {
   } catch (e) {
     console.error('fetchChecklist failed:', e)
   }
+
+  const id = route.params.id
+  subscribe(`/topic/orders/${id}`, () => {
+    ordersStore.fetchDetail(id)
+  })
+  subscribe(`/topic/orders/${id}/checklist`, () => {
+    ordersStore.fetchChecklist(id)
+  })
 })
 
 async function handleSaveAll() {

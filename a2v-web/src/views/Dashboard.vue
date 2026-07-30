@@ -29,9 +29,10 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useOrdersStore } from '@/store/orders'
 import { downloadAllOrders } from '@/api/export'
+import { subscribe } from '@/utils/websocket'
 import StatCards from '@/components/StatCards.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import OrderTable from '@/components/OrderTable.vue'
@@ -41,6 +42,15 @@ const ordersStore = useOrdersStore()
 
 onMounted(() => {
   ordersStore.fetchList()
+
+  subscribe('/topic/orders', () => {
+    ordersStore.fetchList()
+  })
+
+  subscribe('/topic/import', (msg) => {
+    ElMessage.success(`导入完成，共处理 ${msg.count} 条订单`)
+    ordersStore.fetchList()
+  })
 })
 
 function handleSearch(f) {

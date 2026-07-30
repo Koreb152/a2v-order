@@ -8,6 +8,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import { useAuthStore } from './store/auth'
+import { connectWebSocket } from './utils/websocket'
 import './styles/global.css'
 
 const app = createApp(App)
@@ -24,5 +25,8 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 const authStore = useAuthStore()
 
 authStore.initFromStorage().finally(() => {
+  if (authStore.isLoggedIn) {
+    connectWebSocket(authStore.token)
+  }
   app.mount('#app')
 })
